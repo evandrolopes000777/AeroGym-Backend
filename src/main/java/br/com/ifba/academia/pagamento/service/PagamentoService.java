@@ -2,6 +2,8 @@ package br.com.ifba.academia.pagamento.service;
 
 import br.com.ifba.academia.pagamento.entity.Pagamento;
 import br.com.ifba.academia.pagamento.repository.PagamentoRepository;
+import br.com.ifba.academia.infrastructure.exception.ConflictException;
+import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
@@ -50,10 +52,10 @@ public class PagamentoService implements PagamentoIService {
         }
         
         Pagamento pagamentoDb = pagamentoRepository.findById(pagamento.getId())
-                .orElseThrow(() -> new RuntimeException("Pagamento nao encontrado"));
+                .orElseThrow(() -> new ResourceNotFoundException("Pagamento não encontrado."));
 
         if (!pagamentoDb.getAtivo()) {
-            throw new RuntimeException("Nao e permitido alterar um pagamento que ja foi cancelado");
+            throw new ConflictException("Não é permitido alterar um pagamento que já foi cancelado.");
         }
 
         if (pagamento.getValor() == null || pagamento.getValor().compareTo(BigDecimal.ZERO) <= 0) {
@@ -76,10 +78,10 @@ public class PagamentoService implements PagamentoIService {
         }
 
         Pagamento pagamentoDb = pagamentoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Registro de pagamento inexistente com o ID informado"));
+                .orElseThrow(() -> new ResourceNotFoundException("Pagamento não encontrado com o ID informado."));
 
         if (!pagamentoDb.getAtivo()) {
-            throw new RuntimeException("Esta transacao ja consta como estornada ou inativa");
+            throw new ConflictException("Esta transação já consta como estornada ou inativa.");
         }
 
         pagamentoDb.setAtivo(false);
@@ -92,7 +94,7 @@ public class PagamentoService implements PagamentoIService {
             throw new IllegalArgumentException("Informe um ID valido para buscar o pagamento");
         }
         return pagamentoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Pagamento nao localizado"));
+                .orElseThrow(() -> new ResourceNotFoundException("Pagamento não localizado."));
     }
 
     @Override

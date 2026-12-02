@@ -8,6 +8,8 @@ public interface PlanoAlunoIService {
     PlanoAluno findById(Long id);
     
     List<PlanoAluno> findAll();
+
+    List<PlanoAluno> findByAlunoId(Long alunoId);
     
     void delete(Long id);
     

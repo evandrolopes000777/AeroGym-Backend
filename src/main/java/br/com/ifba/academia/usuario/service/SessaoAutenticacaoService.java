@@ -28,6 +28,18 @@ public class SessaoAutenticacaoService {
         }
     }
 
+    public void exigirSessaoValida(String authorization) {
+        obterSessao(authorization);
+    }
+
+    public Long obterUsuarioId(String authorization) {
+        return obterSessao(authorization).usuarioId();
+    }
+
+    public boolean ehAdministrador(String authorization) {
+        return "ADMIN".equalsIgnoreCase(obterSessao(authorization).perfil());
+    }
+
     public void revogar(String authorization) {
         String token = extrairToken(authorization);
         sessoes.remove(token);

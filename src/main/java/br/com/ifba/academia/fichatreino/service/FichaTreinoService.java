@@ -3,6 +3,8 @@ package br.com.ifba.academia.fichatreino.service;
 import br.com.ifba.academia.fichatreino.entity.FichaTreino;
 import br.com.ifba.academia.fichatreino.entity.ItemFicha;
 import br.com.ifba.academia.fichatreino.repository.FichaTreinoRepository;
+import br.com.ifba.academia.infrastructure.exception.ConflictException;
+import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.time.LocalDate;
@@ -46,10 +48,10 @@ public class FichaTreinoService implements FichaTreinoIService {
         }
         
         FichaTreino fichaDb = fichaTreinoRepository.findById(ficha.getId())
-                .orElseThrow(() -> new RuntimeException("Ficha de treino nao localizada"));
+                .orElseThrow(() -> new ResourceNotFoundException("Ficha de treino não localizada."));
                 
         if (!fichaDb.getAtivo()) {
-            throw new RuntimeException("Nao e possivel alterar uma ficha de treino que ja foi cancelada");
+            throw new ConflictException("Não é possível alterar uma ficha de treino que já foi cancelada.");
         }
         if (ficha.getDescricao() == null || ficha.getDescricao().trim().isEmpty()) {
             throw new IllegalArgumentException("A descricao atualizada nao pode ficar em branco");
@@ -75,10 +77,10 @@ public class FichaTreinoService implements FichaTreinoIService {
         }
         
         FichaTreino fichaDb = fichaTreinoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Nenhuma ficha de treino localizada"));
+                .orElseThrow(() -> new ResourceNotFoundException("Nenhuma ficha de treino localizada."));
                 
         if (!fichaDb.getAtivo()) {
-            throw new RuntimeException("Esta ficha de treino ja encontra-se desativada");
+            throw new ConflictException("Esta ficha de treino já está desativada.");
         }
         
         fichaDb.setAtivo(false);
@@ -91,7 +93,7 @@ public class FichaTreinoService implements FichaTreinoIService {
             throw new IllegalArgumentException("O ID e obrigatorio");
         }
         return fichaTreinoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Ficha de treino inexistente"));
+                .orElseThrow(() -> new ResourceNotFoundException("Ficha de treino inexistente."));
     }
 
     @Override
@@ -113,6 +115,6 @@ public class FichaTreinoService implements FichaTreinoIService {
             throw new IllegalArgumentException("Informe o ID do aluno para buscar o treino mais recente");
         }
         return fichaTreinoRepository.findTopByAlunoIdAndAtivoTrueOrderByDataCriacaoDesc(alunoId)
-                .orElseThrow(() -> new RuntimeException("Este aluno nao possui nenhuma ficha de treino ativa"));
+                .orElseThrow(() -> new ResourceNotFoundException("Este aluno não possui ficha de treino ativa."));
     }
 }

@@ -1,0 +1,81 @@
+package br.com.ifba.academia.pessoa.controller;
+
+import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.academia.pessoa.dto.PessoaGetResponseDto;
+import br.com.ifba.academia.pessoa.dto.PessoaPostRequestDto;
+import br.com.ifba.academia.pessoa.dto.PessoaPutRequestDto;
+import br.com.ifba.academia.pessoa.entity.Pessoa;
+import br.com.ifba.academia.pessoa.service.PessoaIService;
+import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
+import java.net.URI;
+import java.util.List;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/pessoas")
+public class PessoaRestController {
+    private final PessoaIService pessoaService;
+    private final ObjectMapperUtil objectMapperUtil;
+    private final SessaoAutenticacaoService sessaoAutenticacaoService;
+
+    public PessoaRestController(PessoaIService pessoaService, ObjectMapperUtil objectMapperUtil,
+            SessaoAutenticacaoService sessaoAutenticacaoService) {
+        this.pessoaService = pessoaService;
+        this.objectMapperUtil = objectMapperUtil;
+        this.sessaoAutenticacaoService = sessaoAutenticacaoService;
+    }
+
+    @GetMapping
+    public List<PessoaGetResponseDto> findAll(
+            @RequestParam(required = false) String nome,
+            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
+        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+        List<Pessoa> pessoas = nome == null || nome.isBlank()
+                ? pessoaService.findAll() : pessoaService.findByNome(nome);
+        return objectMapperUtil.mapAll(pessoas, PessoaGetResponseDto.class);
+    }
+
+    @GetMapping("/{id}")
+    public PessoaGetResponseDto findById(@PathVariable Long id,
+            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
+        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+        return objectMapperUtil.map(pessoaService.findById(id), PessoaGetResponseDto.class);
+    }
+
+    @PostMapping
+    public ResponseEntity<PessoaGetResponseDto> save(@RequestBody PessoaPostRequestDto requisicao,
+            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
+        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+        Pessoa salva = pessoaService.save(objectMapperUtil.map(requisicao, Pessoa.class));
+        URI localizacao = URI.create("/api/pessoas/" + salva.getId());
+        return ResponseEntity.created(localizacao)
+                .body(objectMapperUtil.map(salva, PessoaGetResponseDto.class));
+    }
+
+    @PutMapping("/{id}")
+    public PessoaGetResponseDto update(@PathVariable Long id, @RequestBody PessoaPutRequestDto requisicao,
+            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
+        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+        Pessoa pessoa = objectMapperUtil.map(requisicao, Pessoa.class);
+        pessoa.setId(id);
+        return objectMapperUtil.map(pessoaService.update(pessoa), PessoaGetResponseDto.class);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id,
+            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
+        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+        pessoaService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+}

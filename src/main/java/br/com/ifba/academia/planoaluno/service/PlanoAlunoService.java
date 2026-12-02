@@ -2,6 +2,8 @@ package br.com.ifba.academia.planoaluno.service;
 
 import br.com.ifba.academia.planoaluno.entity.PlanoAluno;
 import br.com.ifba.academia.planoaluno.repository.PlanoAlunoRepository;
+import br.com.ifba.academia.infrastructure.exception.ConflictException;
+import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.time.LocalDate;
@@ -31,7 +33,7 @@ public class PlanoAlunoService implements PlanoAlunoIService {
 
         Optional<PlanoAluno> planoAtivo = planoAlunoRepository.findByAlunoIdAndAtivoTrue(planoAluno.getAluno().getId());
         if (planoAtivo.isPresent()) {
-            throw new RuntimeException("Este aluno ja possui um plano ativo. Aguarde o vencimento ou cancele o atual.");
+            throw new ConflictException("Este aluno já possui um plano ativo. Aguarde o vencimento ou cancele o atual.");
         }
 
         if (planoAluno.getDataInicio() == null) {
@@ -57,7 +59,7 @@ public class PlanoAlunoService implements PlanoAlunoIService {
             throw new IllegalArgumentException("O ID e obrigatorio para qualquer atualizacao.");
         }
         if (!planoAlunoRepository.existsById(planoAluno.getId())) {
-            throw new RuntimeException("Registro plano nao encontrado no banco de dados.");
+            throw new ResourceNotFoundException("Registro de plano não encontrado no banco de dados.");
         }
         if (planoAluno.getAluno() == null || planoAluno.getPlano() == null) {
             throw new IllegalArgumentException("Para atualizar, os objetos de Aluno e Plano nao podem ser removidos.");
@@ -73,10 +75,10 @@ public class PlanoAlunoService implements PlanoAlunoIService {
         }
         
         PlanoAluno planoAlunoDb = planoAlunoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Vinculo de plano inexistente"));
+                .orElseThrow(() -> new ResourceNotFoundException("Vínculo de plano inexistente."));
 
         if (!planoAlunoDb.getAtivo()) {
-            throw new RuntimeException("Aviso: O plano selecionado ja encontra-se cancelado ou inativo.");
+            throw new ConflictException("O plano selecionado já está cancelado ou inativo.");
         }
 
         planoAlunoDb.setAtivo(false);
@@ -89,11 +91,19 @@ public class PlanoAlunoService implements PlanoAlunoIService {
             throw new IllegalArgumentException("informe um ID valido.");
         }
         return planoAlunoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Nenhum plano foi localizado para este ID."));
+                .orElseThrow(() -> new ResourceNotFoundException("Nenhum plano foi localizado para este ID."));
     }
 
     @Override
     public List<PlanoAluno> findAll() {
         return planoAlunoRepository.findByAtivoTrue();
+    }
+
+    @Override
+    public List<PlanoAluno> findByAlunoId(Long alunoId) {
+        if (alunoId == null) {
+            throw new IllegalArgumentException("O ID do aluno é obrigatório para listar seus planos.");
+        }
+        return planoAlunoRepository.findAllByAlunoIdAndAtivoTrue(alunoId);
     }
 }

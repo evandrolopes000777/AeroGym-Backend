@@ -15,6 +15,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
+import br.com.ifba.academia.infrastructure.exception.ApiExceptionHandler;
+import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
@@ -38,9 +41,9 @@ class TesteUsuarioRestControllerHttp {
     void setUp() {
         MockitoAnnotations.openMocks(this);
         UsuarioRestController controlador = new UsuarioRestController(
-                usuarioService, pessoaService, sessaoAutenticacaoService);
+                usuarioService, pessoaService, sessaoAutenticacaoService, new ObjectMapperUtil());
         requisicoes = MockMvcBuilders.standaloneSetup(controlador)
-                .setControllerAdvice(new ManipuladorExcecoesApi())
+                .setControllerAdvice(new ApiExceptionHandler())
                 .build();
     }
 
@@ -117,7 +120,7 @@ class TesteUsuarioRestControllerHttp {
 
     @Test
     void putIdInexistenteRetorna404() throws Exception {
-        when(usuarioService.findById(99L)).thenThrow(new RuntimeException("Usuario nao encontrado"));
+        when(usuarioService.findById(99L)).thenThrow(new ResourceNotFoundException("Usuario nao encontrado"));
 
         requisicoes.perform(put("/api/usuarios/99")
                         .header("Authorization", "Bearer token")
@@ -141,7 +144,7 @@ class TesteUsuarioRestControllerHttp {
 
     @Test
     void deleteIdInexistenteRetorna404() throws Exception {
-        doThrow(new RuntimeException("Usuario nao encontrado")).when(usuarioService).delete(99L);
+        doThrow(new ResourceNotFoundException("Usuario nao encontrado")).when(usuarioService).delete(99L);
 
         requisicoes.perform(delete("/api/usuarios/99").header("Authorization", "Bearer token"))
                 .andExpect(status().isNotFound())
@@ -160,7 +163,7 @@ class TesteUsuarioRestControllerHttp {
 
     @Test
     void getIdInexistenteRetorna404() throws Exception {
-        when(usuarioService.findById(99L)).thenThrow(new RuntimeException("Usuario nao encontrado"));
+        when(usuarioService.findById(99L)).thenThrow(new ResourceNotFoundException("Usuario nao encontrado"));
 
         requisicoes.perform(get("/api/usuarios/99").header("Authorization", "Bearer token"))
                 .andExpect(status().isNotFound())

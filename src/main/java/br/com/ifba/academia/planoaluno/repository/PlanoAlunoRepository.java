@@ -10,6 +10,8 @@ import java.util.Optional;
 public interface PlanoAlunoRepository extends JpaRepository<PlanoAluno, Long> {
     
     Optional<PlanoAluno> findByAlunoIdAndAtivoTrue(Long alunoId);
+
+    List<PlanoAluno> findAllByAlunoIdAndAtivoTrue(Long alunoId);
     
     List<PlanoAluno> findByAtivoTrue();
 }

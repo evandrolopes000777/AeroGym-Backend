@@ -11,6 +11,11 @@ import static org.mockito.Mockito.when;
 
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
+import br.com.ifba.academia.infrastructure.exception.UnauthorizedException;
+import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.academia.usuario.dto.UsuarioLoginRequestDto;
+import br.com.ifba.academia.usuario.dto.UsuarioPostRequestDto;
+import br.com.ifba.academia.usuario.dto.UsuarioPutRequestDto;
 import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
@@ -31,7 +36,8 @@ class TesteUsuarioRestController {
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
-        controlador = new UsuarioRestController(usuarioService, pessoaService, sessaoAutenticacaoService);
+        controlador = new UsuarioRestController(
+                usuarioService, pessoaService, sessaoAutenticacaoService, new ObjectMapperUtil());
     }
 
     @Test
@@ -68,7 +74,12 @@ class TesteUsuarioRestController {
             valor.setId(12L);
             return valor;
         });
-        var resposta = controlador.save(new UsuarioRestController.RequisicaoUsuario("aluno", "senha", "ALUNO", 8L), "Bearer token");
+        UsuarioPostRequestDto requisicao = new UsuarioPostRequestDto();
+        requisicao.setLogin("aluno");
+        requisicao.setSenha("senha");
+        requisicao.setPerfil("ALUNO");
+        requisicao.setPessoaId(8L);
+        var resposta = controlador.save(requisicao, "Bearer token");
         assertEquals(HttpStatus.CREATED, resposta.getStatusCode());
         assertNotNull(resposta.getBody());
         assertEquals(12L, resposta.getBody().id());
@@ -79,9 +90,13 @@ class TesteUsuarioRestController {
     @Test
     void rejeitaCadastroSemPessoaVinculada() {
         ResponseStatusException erro = assertThrows(ResponseStatusException.class,
-                () -> controlador.save(
-                        new UsuarioRestController.RequisicaoUsuario("aluno", "senha", "ALUNO", null),
-                        "Bearer token"));
+                () -> {
+                    UsuarioPostRequestDto requisicao = new UsuarioPostRequestDto();
+                    requisicao.setLogin("aluno");
+                    requisicao.setSenha("senha");
+                    requisicao.setPerfil("ALUNO");
+                    controlador.save(requisicao, "Bearer token");
+                });
 
         assertEquals(HttpStatus.BAD_REQUEST, erro.getStatusCode());
     }
@@ -92,7 +107,11 @@ class TesteUsuarioRestController {
         when(usuarioService.findById(12L)).thenReturn(atual);
         when(pessoaService.findById(8L)).thenReturn(pessoa());
         when(usuarioService.update(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        var resposta = controlador.update(12L, new UsuarioRestController.RequisicaoUsuario("novo", null, "ALUNO", 8L), "Bearer token");
+        UsuarioPutRequestDto requisicao = new UsuarioPutRequestDto();
+        requisicao.setLogin("novo");
+        requisicao.setPerfil("ALUNO");
+        requisicao.setPessoaId(8L);
+        var resposta = controlador.update(12L, requisicao, "Bearer token");
         assertEquals("novo", resposta.login());
         verify(usuarioService).update(atual);
     }
@@ -117,7 +136,10 @@ class TesteUsuarioRestController {
         Usuario administrador = usuario(1L, "admin", "ADMIN");
         when(usuarioService.autenticar("admin", "senha")).thenReturn(administrador);
         when(sessaoAutenticacaoService.criar(administrador)).thenReturn("token");
-        var resposta = controlador.autenticar(new UsuarioRestController.RequisicaoLogin("admin", "senha"));
+        UsuarioLoginRequestDto requisicao = new UsuarioLoginRequestDto();
+        requisicao.setLogin("admin");
+        requisicao.setSenha("senha");
+        var resposta = controlador.autenticar(requisicao);
         assertEquals(HttpStatus.OK, resposta.getStatusCode());
         assertNotNull(resposta.getBody());
         assertEquals("ADMIN", resposta.getBody().usuario().perfil());
@@ -127,7 +149,11 @@ class TesteUsuarioRestController {
     @Test
     void rejeitaLoginSemCamposObrigatorios() {
         ResponseStatusException erro = assertThrows(ResponseStatusException.class,
-                () -> controlador.autenticar(new UsuarioRestController.RequisicaoLogin(null, "senha")));
+                () -> {
+                    UsuarioLoginRequestDto requisicao = new UsuarioLoginRequestDto();
+                    requisicao.setSenha("senha");
+                    controlador.autenticar(requisicao);
+                });
 
         assertEquals(HttpStatus.BAD_REQUEST, erro.getStatusCode());
     }
@@ -135,12 +161,17 @@ class TesteUsuarioRestController {
     @Test
     void credenciaisInvalidasRetornamNaoAutorizado() {
         when(usuarioService.autenticar("admin", "incorreta"))
-                .thenThrow(new RuntimeException("Credenciais invalidas"));
+                .thenThrow(new UnauthorizedException("Login ou senha inválidos."));
 
-        ResponseStatusException erro = assertThrows(ResponseStatusException.class,
-                () -> controlador.autenticar(new UsuarioRestController.RequisicaoLogin("admin", "incorreta")));
+        UnauthorizedException erro = assertThrows(UnauthorizedException.class,
+                () -> {
+                    UsuarioLoginRequestDto requisicao = new UsuarioLoginRequestDto();
+                    requisicao.setLogin("admin");
+                    requisicao.setSenha("incorreta");
+                    controlador.autenticar(requisicao);
+                });
 
-        assertEquals(HttpStatus.UNAUTHORIZED, erro.getStatusCode());
+        assertEquals("Login ou senha inválidos.", erro.getMessage());
     }
 
     private Usuario usuario(Long id, String login, String perfil) {

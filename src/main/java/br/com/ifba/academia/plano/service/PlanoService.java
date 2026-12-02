@@ -2,6 +2,8 @@ package br.com.ifba.academia.plano.service;
 
 import br.com.ifba.academia.plano.entity.Plano;
 import br.com.ifba.academia.plano.repository.PlanoRepository;
+import br.com.ifba.academia.infrastructure.exception.ConflictException;
+import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -19,7 +21,7 @@ public class PlanoService implements PlanoIService {
             throw new IllegalArgumentException("ERRO: ID não pode ser nulo.");
         }
         return planoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("ERRO: o plano não foi encontrado com o id fornecido"));
+                .orElseThrow(() -> new ResourceNotFoundException("O plano não foi encontrado com o ID fornecido."));
     }
 
     @Override
@@ -64,7 +66,7 @@ public class PlanoService implements PlanoIService {
         Plano plano = this.findById(id);
 
         if (Boolean.FALSE.equals(plano.getAtivo())) {
-            throw new RuntimeException("o plano já está inativo.");
+            throw new ConflictException("O plano já está inativo.");
         }
 
         plano.setAtivo(false);

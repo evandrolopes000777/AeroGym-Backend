@@ -2,6 +2,9 @@ package br.com.ifba.academia.pessoa.service;
 
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.repository.PessoaRepository;
+import br.com.ifba.academia.infrastructure.exception.BusinessException;
+import br.com.ifba.academia.infrastructure.exception.ConflictException;
+import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -20,9 +23,9 @@ public class PessoaService implements PessoaIService {
     @Override
     public Pessoa findById(Long id) {
         if (id != null) {
-            return pessoaRepository.findById(id).orElseThrow(() -> new RuntimeException("Registro de pessoa nao encontrado"));
+            return pessoaRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Registro de pessoa nao encontrado"));
         }
-        throw new IllegalArgumentException("O ID para busca nao pode ser nulo");
+        throw new BusinessException("O ID para busca nao pode ser nulo");
     }
 
     @Override
@@ -30,19 +33,19 @@ public class PessoaService implements PessoaIService {
         if (nome != null && !nome.isBlank()) {
             return pessoaRepository.findByNomeContainingIgnoreCase(nome);
         }
-        throw new IllegalArgumentException("O nome para a pesquisa de alunos/funcionarios e obrigatorio");
+        throw new BusinessException("O nome para a pesquisa de alunos/funcionarios e obrigatorio");
     }
 
     @Override
     public Pessoa save(Pessoa pessoa) {
         if (pessoa == null) {
-            throw new IllegalArgumentException("Os dados da pessoa estao nulos");
+            throw new BusinessException("Os dados da pessoa estao nulos");
         }
         if (pessoa.getId() != null) {
-            throw new IllegalArgumentException("Para cadastrar uma nova pessoa na academia o ID deve ser nulo");
+            throw new BusinessException("Para cadastrar uma nova pessoa na academia o ID deve ser nulo");
         }
         if (pessoaRepository.existsByCpf(pessoa.getCpf())) {
-            throw new RuntimeException("já existe uma pessoa com este CPF ja cadastrado no sistema");
+            throw new ConflictException("Já existe uma pessoa com este CPF cadastrada no sistema.");
         }
         
         pessoa.setAtivo(true);
@@ -52,30 +55,30 @@ public class PessoaService implements PessoaIService {
     @Override
     public Pessoa update(Pessoa pessoa) {
         if (pessoa == null) {
-            throw new IllegalArgumentException("Os dados da pessoa nao podem ser nulos");
+            throw new BusinessException("Os dados da pessoa nao podem ser nulos");
         }
         if (pessoa.getId() != null) {
             if (pessoaRepository.existsById(pessoa.getId())) {
                 return pessoaRepository.save(pessoa);
             }
-            throw new RuntimeException("Pessoa nao encontrada");
+            throw new ResourceNotFoundException("Pessoa nao encontrada");
         }
-        throw new IllegalArgumentException("Para atualizar os dados o ID e obrigatorio.");
+        throw new BusinessException("Para atualizar os dados o ID e obrigatorio.");
     }
 
     @Override
     public void delete(Long id) {
         if (id != null) {
             Pessoa pessoaDb = pessoaRepository.findById(id)
-                    .orElseThrow(() -> new RuntimeException("Nenhuma pessoa encontrada"));
+                    .orElseThrow(() -> new ResourceNotFoundException("Nenhuma pessoa encontrada"));
 
             if (Boolean.TRUE.equals(pessoaDb.getAtivo())) {
                 pessoaDb.setAtivo(false);
                 pessoaRepository.save(pessoaDb);
                 return;
             }
-            throw new RuntimeException("Esta pessoa ja consta como inativa no sistema");
+            throw new BusinessException("Esta pessoa ja consta como inativa no sistema");
         }
-        throw new IllegalArgumentException("O ID da pessoa nao pode ser nulo");
+        throw new BusinessException("O ID da pessoa nao pode ser nulo");
     }
 }

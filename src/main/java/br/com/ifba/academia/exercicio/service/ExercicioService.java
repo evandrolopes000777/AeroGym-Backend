@@ -2,6 +2,8 @@ package br.com.ifba.academia.exercicio.service;
 
 import br.com.ifba.academia.exercicio.entity.Exercicio;
 import br.com.ifba.academia.exercicio.repository.ExercicioRepository;
+import br.com.ifba.academia.infrastructure.exception.ConflictException;
+import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.util.List;
@@ -38,10 +40,10 @@ public class ExercicioService implements ExercicioIService {
         }
 
         Exercicio exercicioDb = exercicioRepository.findById(exercicio.getId())
-                .orElseThrow(() -> new RuntimeException("Exercicio nao localizado"));
+                .orElseThrow(() -> new ResourceNotFoundException("Exercício não localizado."));
 
         if (!exercicioDb.getAtivo()) {
-            throw new RuntimeException("Nao e permitido alterar um exercicio inativo");
+            throw new ConflictException("Não é permitido alterar um exercício inativo.");
         }
         
         // Atualiza apenas os atributos permitidos do catálogo
@@ -58,10 +60,10 @@ public class ExercicioService implements ExercicioIService {
         }
 
         Exercicio exercicioDb = exercicioRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Exercicio nao encontrado"));
+                .orElseThrow(() -> new ResourceNotFoundException("Exercício não encontrado."));
 
         if (!exercicioDb.getAtivo()) {
-            throw new RuntimeException("O exercicio ja consta como desativado");
+            throw new ConflictException("O exercício já consta como desativado.");
         }
 
         exercicioDb.setAtivo(false);
@@ -74,7 +76,7 @@ public class ExercicioService implements ExercicioIService {
             throw new IllegalArgumentException("O ID e obrigatorio na busca");
         }
         return exercicioRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Nenhum exercicio encontrado"));
+                .orElseThrow(() -> new ResourceNotFoundException("Nenhum exercício encontrado."));
     }
 
     @Override
