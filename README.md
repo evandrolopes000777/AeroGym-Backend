@@ -1,6 +1,6 @@
 # AeroGym — Backend
 
-Backend do AeroGym, sistema acadêmico de gestão de academia. A aplicação combina os módulos de domínio existentes com uma API REST Spring Boot para autenticação e gerenciamento de usuários.
+Backend do AeroGym, sistema acadêmico de gestão de academia. A aplicação oferece uma API REST Spring Boot para autenticação e gerenciamento dos principais domínios do sistema. As telas Swing existentes servem como referência funcional e visual para a futura interface web.
 
 ## Arquitetura
 
@@ -11,21 +11,27 @@ A API segue uma organização em camadas: controllers recebem as requisições H
 | Método | Rota | Recurso |
 |---|---|---|
 | `POST` | `/api/usuarios/login` | Autentica um usuário e inicia uma sessão |
-| `GET` | `/api/usuarios` | Lista usuários ativos |
-| `GET` | `/api/usuarios/{id}` | Consulta um usuário |
-| `POST` | `/api/usuarios` | Cadastra um usuário vinculado a uma pessoa |
-| `PUT` | `/api/usuarios/{id}` | Atualiza os dados de um usuário |
-| `DELETE` | `/api/usuarios/{id}` | Desativa um usuário |
-| `DELETE` | `/api/usuarios/sessao` | Encerra a sessão atual |
+| `GET`, `POST`, `PUT`, `DELETE` | `/api/usuarios` | Gerencia usuários; inclui login e encerramento de sessão |
+| `GET`, `POST`, `PUT`, `DELETE` | `/api/pessoas` | Gerencia pessoas |
+| `GET`, `POST`, `PUT`, `DELETE` | `/api/planos` | Gerencia planos |
+| `GET`, `POST`, `PUT`, `DELETE` | `/api/planos-alunos` | Gerencia vínculos de planos dos alunos |
+| `GET`, `POST`, `PUT`, `DELETE` | `/api/pagamentos` | Gerencia pagamentos |
+| `GET`, `POST`, `PUT`, `DELETE` | `/api/exercicios` | Gerencia exercícios |
+| `GET`, `POST`, `PUT`, `DELETE` | `/api/fichas-treino` | Gerencia fichas e seus itens |
+| `GET` | `/api/controle-acesso/aluno/{alunoId}` | Consulta a situação de acesso do aluno |
 
-As operações de gerenciamento exigem perfil administrador. As senhas são armazenadas com BCrypt; as sessões temporárias usam tokens e expiram após 30 minutos.
+As rotas usam sessão por token; operações administrativas exigem perfil administrador e consultas pessoais são limitadas ao próprio aluno. As senhas são armazenadas com BCrypt; as sessões temporárias expiram após 30 minutos.
 
 ## Tecnologias
 
 Java 17, Spring Boot, Spring Web, Spring Data JPA e PostgreSQL.
 
+## Documentação detalhada
+
+Consulte a pasta [`documentos`](documentos/README.md) para a visão geral do sistema, arquitetura, módulos de domínio, tecnologias, configuração e API REST.
+
 ## Escopo atual
 
-A API REST publicada neste projeto cobre autenticação e gerenciamento de usuários. Os módulos de pessoas, planos, pagamentos, exercícios, fichas de treino e controle de acesso ainda não estão expostos como endpoints REST. As telas Swing permanecem no código do projeto.
+A API REST publicada neste projeto cobre os domínios de usuários, pessoas, planos, pagamentos, exercícios, fichas de treino, vínculos de plano e controle de acesso. As telas Swing permanecem no código como referência para o frontend web futuro.
 
 O frontend React está no repositório [AeroGym-React](https://github.com/evandrolopes000777/AeroGym-React).

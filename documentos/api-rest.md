@@ -1,0 +1,102 @@
+# API REST
+
+## Endereço base e autenticação
+
+O endereço local padrão é `http://localhost:8080`. Os contratos HTTP usam DTOs, sem expor diretamente entidades JPA.
+
+`POST /api/usuarios/login` não exige token. A resposta contém os dados públicos do usuário e um token. As demais rotas exigem `Authorization: Bearer <token>`. Ações de escrita e consultas administrativas exigem perfil `ADMIN`; alunos podem consultar os próprios planos, pagamentos, fichas e situação de acesso. As sessões vivem em memória, duram 30 minutos e deixam de existir quando a aplicação reinicia.
+
+## Rotas
+
+| Método | Rota | Acesso | Resultado esperado |
+|---|---|---|---|
+| `POST` | `/api/usuarios/login` | Público | 200 com usuário e token |
+| `GET` | `/api/usuarios` | Administrador | 200 com lista de usuários ativos |
+| `GET` | `/api/usuarios/{id}` | Administrador | 200 com usuário; 404 se ausente |
+| `POST` | `/api/usuarios` | Administrador | 201, cabeçalho `Location` e usuário criado |
+| `PUT` | `/api/usuarios/{id}` | Administrador | 200 com dados atualizados |
+| `DELETE` | `/api/usuarios/{id}` | Administrador | 204 após desativação lógica |
+| `DELETE` | `/api/usuarios/sessao` | Token da sessão | 204 após revogação |
+
+### Pessoas
+
+| Método | Rota | Acesso | Resultado esperado |
+|---|---|---|---|
+| `GET` | `/api/pessoas` | Administrador | 200 com pessoas ativas |
+| `GET` | `/api/pessoas/{id}` | Administrador | 200 ou 404 |
+| `POST` | `/api/pessoas` | Administrador | 201 |
+| `PUT` | `/api/pessoas/{id}` | Administrador | 200 |
+| `DELETE` | `/api/pessoas/{id}` | Administrador | 204 após desativação |
+
+### Planos, exercícios e vínculos
+
+| Método | Rota | Acesso | Resultado esperado |
+|---|---|---|---|
+| `GET` | `/api/planos`, `/api/planos/{id}` | Sessão válida | Lista ou consulta plano ativo |
+| `POST`, `PUT`, `DELETE` | `/api/planos`, `/api/planos/{id}` | Administrador | Cria, atualiza ou desativa plano |
+| `GET` | `/api/exercicios`, `/api/exercicios/{id}` | Sessão válida | Lista ou consulta exercício ativo |
+| `POST`, `PUT`, `DELETE` | `/api/exercicios`, `/api/exercicios/{id}` | Administrador | Cria, atualiza ou desativa exercício |
+| `GET` | `/api/planos-alunos` | Administrador | Lista vínculos ativos |
+| `GET` | `/api/planos-alunos/aluno/{alunoId}` | Administrador ou o próprio aluno | Lista vínculos do aluno |
+| `GET` | `/api/planos-alunos/{id}` | Administrador ou o próprio aluno | Consulta vínculo |
+| `POST`, `PUT`, `DELETE` | `/api/planos-alunos`, `/api/planos-alunos/{id}` | Administrador | Cria, atualiza ou encerra vínculo |
+
+### Pagamentos, fichas e acesso
+
+| Método | Rota | Acesso | Resultado esperado |
+|---|---|---|---|
+| `GET` | `/api/pagamentos` | Administrador | Lista pagamentos ativos |
+| `GET` | `/api/pagamentos/aluno/{alunoId}` | Administrador ou o próprio aluno | Lista pagamentos do aluno |
+| `GET` | `/api/pagamentos/{id}` | Administrador ou o próprio aluno | Consulta pagamento |
+| `POST`, `PUT`, `DELETE` | `/api/pagamentos`, `/api/pagamentos/{id}` | Administrador | Registra, atualiza ou estorna pagamento |
+| `GET` | `/api/fichas-treino` | Administrador | Lista fichas ativas |
+| `GET` | `/api/fichas-treino/aluno/{alunoId}` | Administrador ou o próprio aluno | Lista fichas do aluno |
+| `GET` | `/api/fichas-treino/aluno/{alunoId}/atual` | Administrador ou o próprio aluno | Consulta ficha mais recente ativa |
+| `GET` | `/api/fichas-treino/{id}` | Administrador ou o próprio aluno | Consulta ficha e itens |
+| `POST`, `PUT`, `DELETE` | `/api/fichas-treino`, `/api/fichas-treino/{id}` | Administrador | Cria, atualiza ou desativa ficha |
+| `GET` | `/api/controle-acesso/aluno/{alunoId}` | Administrador ou o próprio aluno | Informa se o acesso está liberado e o motivo |
+
+IDs de relações são enviados nos DTOs de entrada. Por exemplo, vínculo aluno-plano recebe `alunoId` e `planoId`; ficha recebe `alunoId` e itens com `exercicioId`. A API resolve esses IDs para as entidades correspondentes antes de salvar.
+
+## Corpos de requisição
+
+Login:
+
+```json
+{
+  "login": "admin@exemplo.com",
+  "senha": "senha-configurada"
+}
+```
+
+Criação:
+
+```json
+{
+  "login": "aluno@exemplo.com",
+  "senha": "senha-forte",
+  "perfil": "ALUNO",
+  "pessoaId": 8
+}
+```
+
+O ID do usuário não é aceito no cadastro porque é gerado pelo banco. `pessoaId` aponta para uma pessoa já cadastrada. Na atualização, `senha` e `pessoaId` podem ser omitidos para preservar os valores atuais; uma senha em branco não troca a senha existente.
+
+## Respostas e segurança
+
+As respostas de usuário incluem `id`, `login`, `perfil`, `ativo` e um resumo da pessoa (`id` e `nome`). Não incluem senha nem hash. O login responde com um objeto `usuario` e o campo `token`.
+
+## Erros HTTP
+
+`ApiExceptionHandler` padroniza as respostas com os campos `timestamp`, `status`, `error`, `mensagem` e `path`.
+
+| Status | Caso típico |
+|---|---|
+| 400 | Dados ausentes ou regra de negócio inválida |
+| 401 | Credenciais ausentes/inválidas ou sessão inválida/expirada |
+| 403 | Token válido sem perfil de administrador |
+| 404 | Usuário ou pessoa referenciada não encontrada |
+| 409 | Login ou CPF duplicado |
+| 500 | Erro inesperado não classificado |
+
+Os endpoints de `ItemFicha` são representados dentro do recurso de ficha de treino, pois o item depende da ficha e não possui operações REST independentes.
