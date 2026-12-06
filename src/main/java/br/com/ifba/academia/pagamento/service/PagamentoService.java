@@ -5,6 +5,7 @@ import br.com.ifba.academia.pagamento.repository.PagamentoRepository;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -17,6 +18,7 @@ public class PagamentoService implements PagamentoIService {
     private PagamentoRepository pagamentoRepository;
 
     @Override
+    @Transactional
     public Pagamento save(Pagamento pagamento) {
         if (pagamento == null) {
             throw new IllegalArgumentException("Os dados do pagamento nao podem ser nulos");
@@ -43,6 +45,7 @@ public class PagamentoService implements PagamentoIService {
     }
 
     @Override
+    @Transactional
     public Pagamento update(Pagamento pagamento) {
         if (pagamento == null) {
             throw new IllegalArgumentException("Os dados do pagamento nao podem ser nulos para atualizacao");
@@ -72,6 +75,7 @@ public class PagamentoService implements PagamentoIService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         if (id == null) {
             throw new IllegalArgumentException("O ID nao pode ser nulo para estornar um pagamento");

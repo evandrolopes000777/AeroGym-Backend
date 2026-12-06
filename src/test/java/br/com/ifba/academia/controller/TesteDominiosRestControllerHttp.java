@@ -2,6 +2,7 @@ package br.com.ifba.academia.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -19,6 +20,7 @@ import br.com.ifba.academia.fichatreino.entity.FichaTreino;
 import br.com.ifba.academia.fichatreino.entity.ItemFicha;
 import br.com.ifba.academia.fichatreino.service.FichaTreinoIService;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.academia.infrastructure.exception.ApiExceptionHandler;
 import br.com.ifba.academia.pagamento.controller.PagamentoRestController;
 import br.com.ifba.academia.pagamento.entity.Pagamento;
 import br.com.ifba.academia.pagamento.service.PagamentoIService;
@@ -85,7 +87,9 @@ class TesteDominiosRestControllerHttp {
                 pagamentoService, pessoaService, planoService, usuarioService, objectMapperUtil, sessaoService)).build();
         fichas = MockMvcBuilders.standaloneSetup(new FichaTreinoRestController(
                 fichaTreinoService, pessoaService, exercicioService, usuarioService,
-                objectMapperUtil, sessaoService)).build();
+                objectMapperUtil, sessaoService))
+                .setControllerAdvice(new ApiExceptionHandler())
+                .build();
         controleAcesso = MockMvcBuilders.standaloneSetup(new ControleAcessoRestController(
                 controleAcessoService, usuarioService, sessaoService)).build();
     }
@@ -244,6 +248,24 @@ class TesteDominiosRestControllerHttp {
         verify(fichaTreinoService).save(fichaCaptor.capture());
         FichaTreino fichaSalva = fichaCaptor.getValue();
         assertSame(fichaSalva, fichaSalva.getItens().get(0).getFichaTreino());
+    }
+
+    @Test
+    void rejeitaItemDeFichaInvalidoAntesDeAcionarOServico() throws Exception {
+        fichas.perform(post("/api/fichas-treino")
+                        .header("Authorization", TOKEN_ADMIN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"descricao":"Treino A","alunoId":22,"itens":[{}]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value(org.hamcrest.Matchers.containsString(
+                        "itens[0].exercicioId: é obrigatório")))
+                .andExpect(jsonPath("$.mensagem").value(org.hamcrest.Matchers.containsString(
+                        "itens[0].series: é obrigatório")));
+
+        verify(fichaTreinoService, never()).save(any(FichaTreino.class));
+        verify(pessoaService, never()).findById(ID_PESSOA);
     }
 
     private void prepararAlunoAutenticado() {

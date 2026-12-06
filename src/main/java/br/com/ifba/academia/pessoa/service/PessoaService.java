@@ -7,6 +7,7 @@ import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -37,6 +38,7 @@ public class PessoaService implements PessoaIService {
     }
 
     @Override
+    @Transactional
     public Pessoa save(Pessoa pessoa) {
         if (pessoa == null) {
             throw new BusinessException("Os dados da pessoa estao nulos");
@@ -53,6 +55,7 @@ public class PessoaService implements PessoaIService {
     }
 
     @Override
+    @Transactional
     public Pessoa update(Pessoa pessoa) {
         if (pessoa == null) {
             throw new BusinessException("Os dados da pessoa nao podem ser nulos");
@@ -67,6 +70,7 @@ public class PessoaService implements PessoaIService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         if (id != null) {
             Pessoa pessoaDb = pessoaRepository.findById(id)

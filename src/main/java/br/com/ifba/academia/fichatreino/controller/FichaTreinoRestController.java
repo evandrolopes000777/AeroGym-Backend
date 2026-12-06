@@ -16,6 +16,7 @@ import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
+import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
@@ -84,7 +85,7 @@ public class FichaTreinoRestController {
     }
 
     @PostMapping
-    public ResponseEntity<FichaTreinoGetResponseDto> save(@RequestBody FichaTreinoPostRequestDto requisicao,
+    public ResponseEntity<FichaTreinoGetResponseDto> save(@Valid @RequestBody FichaTreinoPostRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         exigirRequisicao(requisicao);
@@ -98,7 +99,7 @@ public class FichaTreinoRestController {
 
     @PutMapping("/{id}")
     public FichaTreinoGetResponseDto update(@PathVariable Long id,
-            @RequestBody FichaTreinoPutRequestDto requisicao,
+            @Valid @RequestBody FichaTreinoPutRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         exigirRequisicao(requisicao);

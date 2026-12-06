@@ -11,6 +11,7 @@ import br.com.ifba.academia.usuario.dto.UsuarioPostRequestDto;
 import br.com.ifba.academia.usuario.dto.UsuarioPutRequestDto;
 import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
+import jakarta.validation.Valid;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
 import java.net.URI;
 import java.util.List;
@@ -60,7 +61,7 @@ public class UsuarioRestController {
     }
 
     @PostMapping
-    public ResponseEntity<UsuarioGetResponseDto> save(@RequestBody UsuarioPostRequestDto requisicao,
+    public ResponseEntity<UsuarioGetResponseDto> save(@Valid @RequestBody UsuarioPostRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         if (requisicao == null) {
@@ -74,7 +75,7 @@ public class UsuarioRestController {
     }
 
     @PutMapping("/{id}")
-    public UsuarioGetResponseDto update(@PathVariable Long id, @RequestBody UsuarioPutRequestDto requisicao,
+    public UsuarioGetResponseDto update(@PathVariable Long id, @Valid @RequestBody UsuarioPutRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         if (requisicao == null) {
@@ -109,7 +110,7 @@ public class UsuarioRestController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<UsuarioLoginResponseDto> autenticar(@RequestBody UsuarioLoginRequestDto requisicao) {
+    public ResponseEntity<UsuarioLoginResponseDto> autenticar(@Valid @RequestBody UsuarioLoginRequestDto requisicao) {
         if (requisicao == null || requisicao.getLogin() == null || requisicao.getSenha() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe login e senha.");
         }

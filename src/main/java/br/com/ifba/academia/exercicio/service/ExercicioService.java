@@ -5,6 +5,7 @@ import br.com.ifba.academia.exercicio.repository.ExercicioRepository;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import java.util.List;
 
@@ -15,6 +16,7 @@ public class ExercicioService implements ExercicioIService {
     private ExercicioRepository exercicioRepository;
 
     @Override
+    @Transactional
     public Exercicio save(Exercicio exercicio) {
         if (exercicio == null) {
             throw new IllegalArgumentException("O detalhamento do exercicio nao pode ser nulo");
@@ -31,6 +33,7 @@ public class ExercicioService implements ExercicioIService {
     }
 
     @Override
+    @Transactional
     public Exercicio update(Exercicio exercicio) {
         if (exercicio == null) {
             throw new IllegalArgumentException("Dados ausentes para a atualizacao do exercicio");
@@ -54,6 +57,7 @@ public class ExercicioService implements ExercicioIService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         if (id == null) {
             throw new IllegalArgumentException("Informe o ID do exercicio que deseja remover");

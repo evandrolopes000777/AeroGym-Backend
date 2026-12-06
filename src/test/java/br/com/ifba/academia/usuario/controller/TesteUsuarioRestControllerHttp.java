@@ -3,6 +3,7 @@ package br.com.ifba.academia.usuario.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -97,7 +98,25 @@ class TesteUsuarioRestControllerHttp {
                                 {"login":"aluno","senha":"senha","perfil":"ALUNO"}
                                 """))
                 .andExpect(status().isBadRequest())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("pessoaId é obrigatório")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("pessoaId: é obrigatório")));
+        verify(usuarioService, never()).save(any(Usuario.class));
+        verify(pessoaService, never()).findById(8L);
+    }
+
+    @Test
+    void postInvalidoListaTodosOsCamposEImpedeChamadaAoService() throws Exception {
+        requisicoes.perform(post("/api/usuarios")
+                        .header("Authorization", "Bearer token")
+                        .contentType("application/json")
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("login: é obrigatório")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("senha: é obrigatória")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("perfil: é obrigatório")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("pessoaId: é obrigatório")));
+
+        verify(usuarioService, never()).save(any(Usuario.class));
+        verify(pessoaService, never()).findById(8L);
     }
 
     @Test

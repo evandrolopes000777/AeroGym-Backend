@@ -7,6 +7,7 @@ import br.com.ifba.academia.plano.dto.PlanoPutRequestDto;
 import br.com.ifba.academia.plano.entity.Plano;
 import br.com.ifba.academia.plano.service.PlanoIService;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
+import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
@@ -53,7 +54,7 @@ public class PlanoRestController {
     }
 
     @PostMapping
-    public ResponseEntity<PlanoGetResponseDto> save(@RequestBody PlanoPostRequestDto requisicao,
+    public ResponseEntity<PlanoGetResponseDto> save(@Valid @RequestBody PlanoPostRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         Plano salvo = planoService.save(objectMapperUtil.map(requisicao, Plano.class));
@@ -62,7 +63,7 @@ public class PlanoRestController {
     }
 
     @PutMapping("/{id}")
-    public PlanoGetResponseDto update(@PathVariable Long id, @RequestBody PlanoPutRequestDto requisicao,
+    public PlanoGetResponseDto update(@PathVariable Long id, @Valid @RequestBody PlanoPutRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         Plano plano = objectMapperUtil.map(requisicao, Plano.class);

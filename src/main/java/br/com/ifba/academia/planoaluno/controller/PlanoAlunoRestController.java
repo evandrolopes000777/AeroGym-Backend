@@ -14,6 +14,7 @@ import br.com.ifba.academia.planoaluno.service.PlanoAlunoIService;
 import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
+import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import java.util.Objects;
@@ -74,7 +75,7 @@ public class PlanoAlunoRestController {
     }
 
     @PostMapping
-    public ResponseEntity<PlanoAlunoGetResponseDto> save(@RequestBody PlanoAlunoPostRequestDto requisicao,
+    public ResponseEntity<PlanoAlunoGetResponseDto> save(@Valid @RequestBody PlanoAlunoPostRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         exigirRequisicao(requisicao);
@@ -87,7 +88,7 @@ public class PlanoAlunoRestController {
 
     @PutMapping("/{id}")
     public PlanoAlunoGetResponseDto update(@PathVariable Long id,
-            @RequestBody PlanoAlunoPutRequestDto requisicao,
+            @Valid @RequestBody PlanoAlunoPutRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         exigirRequisicao(requisicao);

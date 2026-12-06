@@ -14,6 +14,7 @@ import br.com.ifba.academia.plano.service.PlanoIService;
 import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
+import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import java.util.Objects;
@@ -74,7 +75,7 @@ public class PagamentoRestController {
     }
 
     @PostMapping
-    public ResponseEntity<PagamentoGetResponseDto> save(@RequestBody PagamentoPostRequestDto requisicao,
+    public ResponseEntity<PagamentoGetResponseDto> save(@Valid @RequestBody PagamentoPostRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         exigirRequisicao(requisicao);
@@ -87,7 +88,7 @@ public class PagamentoRestController {
 
     @PutMapping("/{id}")
     public PagamentoGetResponseDto update(@PathVariable Long id,
-            @RequestBody PagamentoPutRequestDto requisicao,
+            @Valid @RequestBody PagamentoPutRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         exigirRequisicao(requisicao);

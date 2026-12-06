@@ -8,6 +8,7 @@ import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.academia.infrastructure.exception.UnauthorizedException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Optional;
@@ -21,6 +22,7 @@ public class UsuarioService implements UsuarioIService {
     private PasswordEncoder codificadorSenha;
 
     @Override
+    @Transactional
     public Usuario save(Usuario usuario) {
         if (usuario == null) throw new BusinessException("Os dados do usuario nao podem ser nulos");
         if (usuario.getId() != null) throw new BusinessException("O ID do usuario deve ser nulo");
@@ -36,6 +38,7 @@ public class UsuarioService implements UsuarioIService {
     }
 
     @Override
+    @Transactional
     public Usuario update(Usuario usuario) {
         if (usuario == null) throw new BusinessException("Os dados do usuario nao podem ser nulos");
         if (usuario.getId() == null) throw new BusinessException("O ID e obrigatorio para atualizar o usuario");
@@ -49,6 +52,7 @@ public class UsuarioService implements UsuarioIService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         if (id == null) throw new BusinessException("O ID nao pode ser nulo para remocao");
         Usuario usuario = usuarioRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Usuario nao encontrado"));
@@ -69,6 +73,7 @@ public class UsuarioService implements UsuarioIService {
     }
 
     @Override
+    @Transactional
     public Usuario autenticar(String login, String senha) {
         if (login == null || login.isBlank()) throw new BusinessException("O login deve ser informado");
         if (senha == null || senha.isBlank()) throw new BusinessException("A senha deve ser informada");

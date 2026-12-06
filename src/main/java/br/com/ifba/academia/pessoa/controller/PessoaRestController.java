@@ -7,6 +7,7 @@ import br.com.ifba.academia.pessoa.dto.PessoaPutRequestDto;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
+import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
@@ -53,7 +54,7 @@ public class PessoaRestController {
     }
 
     @PostMapping
-    public ResponseEntity<PessoaGetResponseDto> save(@RequestBody PessoaPostRequestDto requisicao,
+    public ResponseEntity<PessoaGetResponseDto> save(@Valid @RequestBody PessoaPostRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         Pessoa salva = pessoaService.save(objectMapperUtil.map(requisicao, Pessoa.class));
@@ -63,7 +64,7 @@ public class PessoaRestController {
     }
 
     @PutMapping("/{id}")
-    public PessoaGetResponseDto update(@PathVariable Long id, @RequestBody PessoaPutRequestDto requisicao,
+    public PessoaGetResponseDto update(@PathVariable Long id, @Valid @RequestBody PessoaPutRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         Pessoa pessoa = objectMapperUtil.map(requisicao, Pessoa.class);

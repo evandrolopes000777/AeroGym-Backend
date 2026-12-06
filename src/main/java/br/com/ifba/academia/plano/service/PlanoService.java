@@ -5,6 +5,7 @@ import br.com.ifba.academia.plano.repository.PlanoRepository;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -38,6 +39,7 @@ public class PlanoService implements PlanoIService {
     }
 
     @Override
+    @Transactional
     public Plano save(Plano plano) {
         if (plano == null) {
             throw new IllegalArgumentException("ERRO: o plano não pode ser nulo.");
@@ -51,6 +53,7 @@ public class PlanoService implements PlanoIService {
     }
 
     @Override
+    @Transactional
     public Plano update(Plano plano) {
         if (plano == null || plano.getId() == null) {
             throw new IllegalArgumentException("ERRO: plano ou ID não pode ser nulo para o updatee.");
@@ -62,6 +65,7 @@ public class PlanoService implements PlanoIService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         Plano plano = this.findById(id);
 

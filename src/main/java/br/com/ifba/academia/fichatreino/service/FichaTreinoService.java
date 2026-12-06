@@ -6,6 +6,7 @@ import br.com.ifba.academia.fichatreino.repository.FichaTreinoRepository;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.util.List;
@@ -17,6 +18,7 @@ public class FichaTreinoService implements FichaTreinoIService {
     private FichaTreinoRepository fichaTreinoRepository;
 
     @Override
+    @Transactional
     public FichaTreino save(FichaTreino ficha) {
         if (ficha == null) {
             throw new IllegalArgumentException("Os dados da ficha de treino estao nulos");
@@ -39,6 +41,7 @@ public class FichaTreinoService implements FichaTreinoIService {
     }
 
     @Override
+    @Transactional
     public FichaTreino update(FichaTreino ficha) {
         if (ficha == null) {
             throw new IllegalArgumentException("Nenhum dado informado para a atualizacao da ficha");
@@ -71,6 +74,7 @@ public class FichaTreinoService implements FichaTreinoIService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         if (id == null) {
             throw new IllegalArgumentException("O ID nao pode estar nulo");

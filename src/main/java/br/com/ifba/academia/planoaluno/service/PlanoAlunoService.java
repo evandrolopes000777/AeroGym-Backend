@@ -5,6 +5,7 @@ import br.com.ifba.academia.planoaluno.repository.PlanoAlunoRepository;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.util.List;
@@ -17,6 +18,7 @@ public class PlanoAlunoService implements PlanoAlunoIService {
     private PlanoAlunoRepository planoAlunoRepository;
 
     @Override
+    @Transactional
     public PlanoAluno save(PlanoAluno planoAluno) {
         if (planoAluno == null) {
             throw new IllegalArgumentException("Os dados nao podem ser nulos.");
@@ -51,6 +53,7 @@ public class PlanoAlunoService implements PlanoAlunoIService {
     }
 
     @Override
+    @Transactional
     public PlanoAluno update(PlanoAluno planoAluno) {
         if (planoAluno == null) {
             throw new IllegalArgumentException("Nenhum dado informado para a atualizacao");
@@ -69,6 +72,7 @@ public class PlanoAlunoService implements PlanoAlunoIService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         if (id == null) {
             throw new IllegalArgumentException("O ID nao pode estar nulo para cancelar um plano.");

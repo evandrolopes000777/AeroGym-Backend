@@ -2,6 +2,8 @@ package br.com.ifba.academia.infrastructure.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -47,9 +49,13 @@ public class ApiExceptionHandler {
     public ResponseEntity<ErrorResponse> tratarValidacao(
             MethodArgumentNotValidException exception, HttpServletRequest request) {
         String mensagem = exception.getBindingResult().getFieldErrors().stream()
-                .findFirst()
+                .sorted(Comparator.comparing(erro -> erro.getField()))
                 .map(erro -> erro.getField() + ": " + erro.getDefaultMessage())
-                .orElse("Os dados enviados são inválidos.");
+                .distinct()
+                .collect(Collectors.joining("; "));
+        if (mensagem.isBlank()) {
+            mensagem = "Os dados enviados são inválidos.";
+        }
         return construirResposta(HttpStatus.BAD_REQUEST, mensagem, request);
     }
 

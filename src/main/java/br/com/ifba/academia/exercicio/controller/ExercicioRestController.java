@@ -7,6 +7,7 @@ import br.com.ifba.academia.exercicio.entity.Exercicio;
 import br.com.ifba.academia.exercicio.service.ExercicioIService;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
+import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
@@ -49,7 +50,7 @@ public class ExercicioRestController {
     }
 
     @PostMapping
-    public ResponseEntity<ExercicioGetResponseDto> save(@RequestBody ExercicioPostRequestDto requisicao,
+    public ResponseEntity<ExercicioGetResponseDto> save(@Valid @RequestBody ExercicioPostRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         Exercicio salvo = exercicioService.save(objectMapperUtil.map(requisicao, Exercicio.class));
@@ -59,7 +60,7 @@ public class ExercicioRestController {
 
     @PutMapping("/{id}")
     public ExercicioGetResponseDto update(@PathVariable Long id,
-            @RequestBody ExercicioPutRequestDto requisicao,
+            @Valid @RequestBody ExercicioPutRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         Exercicio exercicio = objectMapperUtil.map(requisicao, Exercicio.class);
