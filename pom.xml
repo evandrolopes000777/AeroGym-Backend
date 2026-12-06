@@ -70,11 +70,6 @@
                         <artifactId>modelmapper</artifactId>
                         <version>3.2.4</version>
                 </dependency>
-	 <dependency>
-	  <groupId>org.netbeans.external</groupId>
-	  <artifactId>AbsoluteLayout</artifactId>
-	  <version>RELEASE290</version>
-	 </dependency>
 	<dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>

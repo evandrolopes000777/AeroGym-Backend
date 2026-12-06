@@ -12,7 +12,6 @@
 | ModelMapper 3.2.4 | Mapeamento objeto a objeto por `ObjectMapperUtil` |
 | Lombok | Getters, setters, construtores e métodos comuns nas entidades/DTOs |
 | Spring Security Crypto / BCrypt | Codificação e verificação de senhas |
-| Swing e AbsoluteLayout | Interface desktop e layouts NetBeans |
 | JUnit e Mockito | Testes unitários e de endpoints com MockMvc |
 | Maven Wrapper | Build reproduzível por `mvnw.cmd` no Windows |
 
