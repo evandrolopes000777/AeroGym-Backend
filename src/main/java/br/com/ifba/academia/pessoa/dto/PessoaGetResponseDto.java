@@ -7,6 +7,7 @@ import lombok.Data;
 public class PessoaGetResponseDto {
     private Long id;
     private String nome;
+    private String cpf;
     private String telefone;
     private LocalDate dataNascimento;
     private Boolean ativo;

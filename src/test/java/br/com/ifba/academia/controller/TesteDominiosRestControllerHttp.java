@@ -95,13 +95,13 @@ class TesteDominiosRestControllerHttp {
     }
 
     @Test
-    void listaPessoasComDtoSemCpfNaResposta() throws Exception {
+    void listaPessoasIncluiCpfNaResposta() throws Exception {
         when(pessoaService.findAll()).thenReturn(List.of(pessoa(ID_PESSOA)));
 
         pessoas.perform(get("/api/pessoas").header("Authorization", TOKEN_ADMIN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].nome").value("Ana"))
-                .andExpect(jsonPath("$[0].cpf").doesNotExist());
+                .andExpect(jsonPath("$[0].cpf").value("12345678901"));
     }
 
     @Test
@@ -200,7 +200,7 @@ class TesteDominiosRestControllerHttp {
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(ID_PESSOA))
-                .andExpect(jsonPath("$.cpf").doesNotExist());
+                .andExpect(jsonPath("$.cpf").value("12345678901"));
     }
 
     @Test
