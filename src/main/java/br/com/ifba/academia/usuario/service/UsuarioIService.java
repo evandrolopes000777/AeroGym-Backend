@@ -12,6 +12,8 @@ public interface UsuarioIService {
     Usuario autenticar(String login, String senha);
     
     void delete(Long id);
+
+    void desativarAluno(Long id);
     
     Usuario save(Usuario usuario);
         

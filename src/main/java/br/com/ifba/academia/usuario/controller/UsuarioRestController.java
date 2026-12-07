@@ -1,6 +1,7 @@
 package br.com.ifba.academia.usuario.controller;
 
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
+import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
@@ -11,8 +12,8 @@ import br.com.ifba.academia.usuario.dto.UsuarioPostRequestDto;
 import br.com.ifba.academia.usuario.dto.UsuarioPutRequestDto;
 import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
-import jakarta.validation.Valid;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
+import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,14 +92,26 @@ public class UsuarioRestController {
         if (requisicao.getPessoaId() != null) {
             associarPessoa(requisicao.getPessoaId(), usuario);
         }
-        return objectMapperUtil.map(usuarioService.update(usuario), UsuarioGetResponseDto.class);
+        Usuario atualizado = usuarioService.update(usuario);
+        return objectMapperUtil.map(atualizado, UsuarioGetResponseDto.class);
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+        if (id.equals(sessaoAutenticacaoService.obterUsuarioId(autorizacao))) {
+            throw new ConflictException("Não é possível desativar a própria conta administrativa.");
+        }
         usuarioService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{id}/aluno")
+    public ResponseEntity<Void> desativarAluno(@PathVariable Long id,
+            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
+        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+        usuarioService.desativarAluno(id);
         return ResponseEntity.noContent().build();
     }
 
