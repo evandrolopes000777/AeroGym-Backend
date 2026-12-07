@@ -1,6 +1,6 @@
 # Documentação do AeroGym
 
-Este diretório reúne a visão funcional e técnica do backend AeroGym. Os textos foram escritos a partir da estrutura e dos arquivos existentes no repositório.
+Este diretório reúne a visão funcional e técnica do backend AeroGym. Os textos descrevem os controllers REST, serviços, DTOs, entidades e configurações presentes no repositório.
 
 ## Índice
 
@@ -12,7 +12,7 @@ Este diretório reúne a visão funcional e técnica do backend AeroGym. Os text
 
 ## Escopo descrito
 
-O repositório combina módulos de gestão de academia com telas desktop Swing e uma API REST Spring Boot para autenticação e gerenciamento de usuários. A documentação diferencia essas duas partes: os recursos REST atuais ficam no módulo de usuários; os demais módulos são usados pela aplicação desktop e ainda não são endpoints HTTP.
+O repositório contém módulos de gestão de academia e uma API REST Spring Boot para autenticação e gerenciamento de usuários, pessoas, planos, exercícios, matrículas, pagamentos, treinos e controle de acesso. Os controllers REST são os contratos consumidos pelo AeroGym-React.
 
 ## Ponto de entrada
 

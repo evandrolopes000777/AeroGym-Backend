@@ -13,32 +13,30 @@ br.com.ifba.academia
 │   ├── exception    # exceções HTTP e resposta padronizada de erro
 │   └── mapper       # conversão entre entidades e DTOs
 ├── usuario
-│   ├── controller   # controllers desktop e controller REST
+│   ├── controller   # adapters internos e controllers REST
 │   ├── dto          # contratos da API de usuário
 │   ├── entity       # credenciais e perfil
 │   ├── repository   # acesso JPA
 │   ├── service      # regras de usuário e sessão
-│   └── view         # telas Swing
 ├── pessoa           # DTOs, controller, entidade, repositório e serviço
-├── plano            # DTOs, controller, entidade, repositório, serviço e view
-├── planoaluno       # DTOs, controller, entidade, repositório, serviço e view
-├── pagamento        # DTOs, controller, entidade, repositório, serviço e view
-├── exercicio        # DTOs, controller, entidade, repositório, serviço e view
-├── fichatreino      # DTOs, controller, entidades, repositório, serviço e view
+├── plano            # DTOs, controller, entidade, repositório e serviço
+├── planoaluno       # DTOs, controller, entidade, repositório e serviço
+├── pagamento        # DTOs, controller, entidade, repositório e serviço
+├── exercicio        # DTOs, controller, entidade, repositório e serviço
+├── fichatreino      # DTOs, controller, entidades, repositório e serviço
 └── controleacesso
 ```
 
-Os módulos `pessoa`, `plano`, `planoaluno`, `pagamento`, `exercicio` e `fichatreino` também possuem entidades, serviços e repositórios. Alguns deles têm controllers e telas Swing. `controleacesso` contém serviço e interface de serviço, sem controller, entidade ou tela própria.
+Os controllers REST publicam os contratos usados pelo frontend web. Os adapters anotados com `@Controller` delegam operações aos serviços e não fazem parte da API HTTP. `controleacesso` contém serviço e controller REST, sem entidade própria.
 
 ## Responsabilidades das camadas
 
 - **Entity:** representa dados persistidos e relacionamentos JPA. As entidades herdam `PersistenceEntity`, que fornece o identificador `id`.
 - **Repository:** usa interfaces Spring Data JPA para consultas e persistência.
 - **Service:** aplica validações e regras de domínio, chamando repositórios.
-- **Controller:** encaminha operações entre interface e serviços. `UsuarioRestController` é o controller HTTP; os demais controllers anotados com `@Controller` atendem a interface desktop.
+- **Controller:** encaminha operações entre HTTP e serviços. Controllers REST usam DTOs e validam a sessão; adapters anotados com `@Controller` delegam chamadas internas.
 - **DTO:** define os dados aceitos e devolvidos pela API, separado das entidades JPA.
 - **Infrastructure:** concentra configurações e recursos transversais como mapper e tratamento global de exceções.
-- **View:** contém telas Swing; arquivos `.form` guardam layouts gerados pelo NetBeans.
 
 Os DTOs foram separados em `dto` dentro de cada domínio persistido e formam os contratos de entrada e saída usados pelos endpoints REST de cada módulo.
 
@@ -55,7 +53,7 @@ Cliente HTTP / frontend web
     → DTO de saída
 ```
 
-Os recursos REST incluem usuários, pessoas, planos, vínculos aluno-plano, pagamentos, exercícios, fichas de treino e consulta de controle de acesso. As rotas e suas regras de autorização estão descritas em [api-rest.md](api-rest.md). As telas Swing continuam nos módulos como referência para a futura interface web.
+Os recursos REST incluem usuários, pessoas, planos, vínculos aluno-plano, pagamentos, exercícios, fichas de treino e consulta de controle de acesso. As rotas e suas regras de autorização estão descritas em [api-rest.md](api-rest.md).
 
 Quando uma exceção chega à camada HTTP, `ApiExceptionHandler` converte-a em um `ErrorResponse` com status, mensagem e caminho da requisição.
 

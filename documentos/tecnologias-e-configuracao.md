@@ -15,7 +15,7 @@
 | JUnit e Mockito | Testes unitários e de endpoints com MockMvc |
 | Maven Wrapper | Build reproduzível por `mvnw.cmd` no Windows |
 
-O projeto não configura Spring Security Web. A autorização das rotas REST é implementada por sessão própria em memória no serviço `SessaoAutenticacaoService`.
+O projeto não configura Spring Security Web. A autorização das rotas REST é implementada pelo serviço `SessaoAutenticacaoService`, com tokens aleatórios armazenados como hash no PostgreSQL. Eles não expiram por tempo e são revogados no logout ou na alteração/desativação da conta.
 
 ## Variáveis e valores padrão
 
@@ -27,11 +27,11 @@ As configurações ficam em `src/main/resources/application.properties`.
 | `DB_URL` | `jdbc:postgresql://localhost:5432/aerogym` | URL JDBC do PostgreSQL |
 | `DB_USERNAME` | `postgres` | Usuário do banco |
 | `DB_PASSWORD` | vazio | Senha do banco |
-| `AEROGYM_CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Origens CORS permitidas, separadas por vírgula |
-| `BOOTSTRAP_ADMIN_LOGIN` | `admin@aerogym.local` | Login inicial do administrador |
-| `BOOTSTRAP_ADMIN_PASSWORD` | definido no arquivo de propriedades | Senha inicial do administrador |
-| `BOOTSTRAP_ADMIN_CPF` | CPF de desenvolvimento definido no arquivo | CPF usado na criação inicial |
+| `AEROGYM_CORS_ALLOWED_ORIGINS` | `http://localhost:5173,https://aero-gym-react.vercel.app` | Origens CORS permitidas, separadas por vírgula |
+| `BOOTSTRAP_ADMIN_LOGIN` | `admin@aerogym.local` | Login inicial de demonstração |
+| `BOOTSTRAP_ADMIN_PASSWORD` | `SenhaSuperForte` | Senha inicial de demonstração |
+| `BOOTSTRAP_ADMIN_CPF` | `00000000000` | CPF da pessoa associada ao administrador inicial |
 
-O administrador inicial é criado somente quando os parâmetros de bootstrap não estão vazios e o banco ainda não tem usuários. Configure credenciais próprias em cada ambiente e não publique senhas reais.
+O administrador inicial é criado quando os três parâmetros de bootstrap não estão vazios e o banco ainda não tem usuários. As credenciais padrão são públicas e destinadas somente à avaliação com dados de demonstração. Personalize-as no ambiente do backend antes de usar dados reais.
 
 O Hibernate está configurado com `ddl-auto=update`. Isso mantém o esquema sincronizado durante a inicialização, mas não substitui migrações versionadas em ambientes de produção.

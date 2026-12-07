@@ -4,7 +4,7 @@
 
 O endereço local padrão é `http://localhost:8080`. Os contratos HTTP usam DTOs, sem expor diretamente entidades JPA.
 
-`POST /api/usuarios/login` não exige token. A resposta contém os dados públicos do usuário e um token. As demais rotas exigem `Authorization: Bearer <token>`. Ações de escrita e consultas administrativas exigem perfil `ADMIN`; alunos podem consultar os próprios planos, pagamentos, fichas e situação de acesso. As sessões vivem em memória, duram 30 minutos e deixam de existir quando a aplicação reinicia.
+`POST /api/usuarios/login` não exige token. A resposta contém os dados públicos do usuário e um token. As demais rotas exigem `Authorization: Bearer <token>`. Ações de escrita e consultas administrativas exigem perfil `ADMIN`; alunos podem consultar os próprios planos, pagamentos, fichas e situação de acesso. Os tokens são armazenados como hash no PostgreSQL, não expiram por tempo e são revogados no logout ou quando a conta é alterada/desativada. Se a conta estiver inativa, o token também é recusado.
 
 ## Rotas
 
@@ -15,7 +15,8 @@ O endereço local padrão é `http://localhost:8080`. Os contratos HTTP usam DTO
 | `GET` | `/api/usuarios/{id}` | Administrador | 200 com usuário; 404 se ausente |
 | `POST` | `/api/usuarios` | Administrador | 201, cabeçalho `Location` e usuário criado |
 | `PUT` | `/api/usuarios/{id}` | Administrador | 200 com dados atualizados |
-| `DELETE` | `/api/usuarios/{id}` | Administrador | 204 após desativação lógica |
+| `DELETE` | `/api/usuarios/{id}` | Administrador | 204 após desativação lógica; para aluno, desativa também a pessoa associada |
+| `DELETE` | `/api/usuarios/{id}/aluno` | Administrador | Desativa conta e pessoa do aluno na mesma transação e revoga suas sessões |
 | `DELETE` | `/api/usuarios/sessao` | Token da sessão | 204 após revogação |
 
 ### Pessoas
@@ -26,7 +27,7 @@ O endereço local padrão é `http://localhost:8080`. Os contratos HTTP usam DTO
 | `GET` | `/api/pessoas/{id}` | Administrador | 200 ou 404 |
 | `POST` | `/api/pessoas` | Administrador | 201 |
 | `PUT` | `/api/pessoas/{id}` | Administrador | 200 |
-| `DELETE` | `/api/pessoas/{id}` | Administrador | 204 após desativação |
+| `DELETE` | `/api/pessoas/{id}` | Administrador | 204 após desativação da pessoa, conta associada e sessões |
 
 ### Planos, exercícios e vínculos
 
@@ -45,8 +46,8 @@ O endereço local padrão é `http://localhost:8080`. Os contratos HTTP usam DTO
 
 | Método | Rota | Acesso | Resultado esperado |
 |---|---|---|---|
-| `GET` | `/api/pagamentos` | Administrador | Lista pagamentos ativos |
-| `GET` | `/api/pagamentos/aluno/{alunoId}` | Administrador ou o próprio aluno | Lista pagamentos do aluno |
+| `GET` | `/api/pagamentos` | Administrador | Lista pagamentos ativos; `?incluirInativos=true` inclui estornados |
+| `GET` | `/api/pagamentos/aluno/{alunoId}` | Administrador ou o próprio aluno | Lista pagamentos ativos do aluno; `?incluirInativos=true` inclui estornados |
 | `GET` | `/api/pagamentos/{id}` | Administrador ou o próprio aluno | Consulta pagamento |
 | `POST`, `PUT`, `DELETE` | `/api/pagamentos`, `/api/pagamentos/{id}` | Administrador | Registra, atualiza ou estorna pagamento |
 | `GET` | `/api/fichas-treino` | Administrador | Lista fichas ativas |
@@ -57,6 +58,8 @@ O endereço local padrão é `http://localhost:8080`. Os contratos HTTP usam DTO
 | `GET` | `/api/controle-acesso/aluno/{alunoId}` | Administrador ou o próprio aluno | Informa se o acesso está liberado e o motivo |
 
 IDs de relações são enviados nos DTOs de entrada. Por exemplo, vínculo aluno-plano recebe `alunoId` e `planoId`; ficha recebe `alunoId` e itens com `exercicioId`. A API resolve esses IDs para as entidades correspondentes antes de salvar.
+
+Na atualização de matrícula, o backend mantém o vínculo ativo, atualiza aluno/plano/data de início e recalcula o vencimento pela duração do plano. Para encerrar o vínculo, use `DELETE`; vencimento calculado e estado ativo não são alterações livres.
 
 ## Corpos de requisição
 
@@ -93,10 +96,14 @@ As respostas de usuário incluem `id`, `login`, `perfil`, `ativo` e um resumo da
 | Status | Caso típico |
 |---|---|
 | 400 | Dados ausentes ou regra de negócio inválida |
-| 401 | Credenciais ausentes/inválidas ou sessão inválida/expirada |
+| 401 | Credenciais ausentes/inválidas ou sessão inválida/revogada |
 | 403 | Token válido sem perfil de administrador |
 | 404 | Usuário ou pessoa referenciada não encontrada |
 | 409 | Login ou CPF duplicado |
 | 500 | Erro inesperado não classificado |
+
+O registro de pagamento pode receber `planoId`; o frontend o envia para vincular o valor ao plano atual. Para compatibilidade com registros antigos, pagamentos sem plano vinculado ainda são considerados pelo controle financeiro quando feitos durante o período vigente. Quando há vínculo, o acesso considera somente pagamentos daquele plano e libera após a soma dos pagamentos ativos cobrir o valor contratado.
+
+O controle de acesso também bloqueia pessoas inativas ou inexistentes, planos vencidos e pendências financeiras. Para parcelas, o sistema soma os pagamentos ativos associados ao plano atual e registrados desde o início do vínculo.
 
 Os endpoints de `ItemFicha` são representados dentro do recurso de ficha de treino, pois o item depende da ficha e não possui operações REST independentes.

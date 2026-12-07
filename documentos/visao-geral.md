@@ -17,6 +17,8 @@ Na API atual, as operações de listagem, consulta e manutenção de usuários s
 
 - Persistência relacional com PostgreSQL e mapeamento JPA.
 - Cadastro e consulta de usuários pela API REST.
-- Autenticação com senha BCrypt e sessões temporárias em memória.
+- Autenticação com senha BCrypt e sessões persistidas no PostgreSQL, sem expiração automática; logout e mudanças de conta revogam os tokens.
 - Módulos de domínio para pessoas, planos, vínculos aluno-plano, pagamentos, exercícios e fichas de treino.
-- Inicialização opcional de um administrador quando ainda não existem usuários cadastrados.
+- Criação do administrador de demonstração quando o banco ainda não possui usuários.
+
+O administrador inicial é criado com credenciais de demonstração quando o banco ainda não possui usuários. A tela de login do frontend exibe essas credenciais; configure valores próprios no ambiente do backend antes de usar dados reais.

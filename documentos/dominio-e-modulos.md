@@ -18,12 +18,13 @@ As entidades herdam o ID de `PersistenceEntity`. Os repositórios usam Spring Da
 ## Regras de domínio
 
 - Usuários devem ter login, senha, perfil válido e uma pessoa previamente cadastrada. Logins repetidos são recusados.
+- Pessoas inativas não podem autenticar, receber uma nova conta ou continuar usando sessões; desativar uma pessoa também desativa sua conta vinculada.
 - Senhas novas são codificadas com BCrypt. No login, credenciais inválidas ou usuário inativo recebem a mesma mensagem para não revelar qual dado falhou. Senhas antigas sem hash são atualizadas para BCrypt após autenticação bem-sucedida.
 - A remoção de usuários, pessoas, planos, pagamentos, exercícios e fichas é, em geral, lógica: o registro é marcado como inativo em vez de apagado fisicamente.
 - Um aluno não pode receber outro vínculo de plano ativo enquanto já possuir um ativo. O vencimento é calculado com a duração do plano.
 - Um pagamento deve ter valor positivo e forma de pagamento. A data pode ser preenchida com a data atual.
 - Uma ficha exige aluno e descrição. Itens da ficha se relacionam a exercícios.
-- O acesso é liberado quando há plano ativo não vencido e pagamento registrado no período do plano; caso contrário, o serviço retorna uma mensagem de acesso negado.
+- O acesso é liberado somente para pessoa ativa com plano vigente e total de pagamentos ativos no período que cubra o valor desse plano. Pagamentos recentes devem estar associados ao plano; registros antigos sem associação são aceitos para compatibilidade.
 
 ## Divisão por módulo
 
@@ -40,7 +41,7 @@ As entidades herdam o ID de `PersistenceEntity`. Os repositórios usam Spring Da
 
 Cada entidade JPA tem DTOs próprios de entrada e saída. Os DTOs de criação não recebem o ID gerado pelo banco; os vínculos com outras entidades são representados por IDs nos requests e por resumos nos responses.
 
-O CPF é aceito nos requests de pessoa, mas não aparece no DTO de resposta. A senha só aparece nos requests necessários para cadastro, atualização ou autenticação; nunca faz parte dos DTOs de resposta.
+O DTO completo `PessoaGetResponseDto`, usado em `/api/pessoas`, inclui CPF. O DTO resumido `PessoaResumoResponseDto`, usado em relações aninhadas, contém somente ID e nome. A senha só aparece nos requests necessários para cadastro, atualização ou autenticação; nunca faz parte dos DTOs de resposta.
 
 | Entidade | Requests | Responses |
 |---|---|---|
@@ -55,4 +56,4 @@ O CPF é aceito nos requests de pessoa, mas não aparece no DTO de resposta. A s
 
 O mapper genérico `ObjectMapperUtil` cobre a conversão das entidades e respostas, inclusive relações aninhadas como aluno/plano em pagamentos e exercícios em fichas. Os controllers REST resolvem IDs de associação para entidades antes da persistência. Os domínios persistidos estão publicados em rotas REST; `ItemFicha` é manipulado como parte de uma ficha, enquanto controle de acesso expõe uma consulta específica.
 
-As regras acima vêm dos services existentes. A cobertura de testes automatizados está concentrada na API de usuários; os demais módulos ainda não têm a mesma cobertura de testes registrada em `src/test`.
+As regras acima vêm dos services existentes. Os testes em `src/test` cobrem controllers HTTP de usuários e domínios, além do mapper; o frontend não possui uma suíte automatizada configurada no `package.json`.
