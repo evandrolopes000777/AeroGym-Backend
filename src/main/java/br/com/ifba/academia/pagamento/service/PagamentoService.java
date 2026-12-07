@@ -29,6 +29,12 @@ public class PagamentoService implements PagamentoIService {
         if (pagamento.getAluno() == null || pagamento.getAluno().getId() == null) {
             throw new IllegalArgumentException("O aluno e obrigatorio para registrar a transacao");
         }
+        if (!Boolean.TRUE.equals(pagamento.getAluno().getAtivo())) {
+            throw new IllegalArgumentException("Não é possível registrar pagamento para uma pessoa inativa.");
+        }
+        if (pagamento.getPlano() != null && !Boolean.TRUE.equals(pagamento.getPlano().getAtivo())) {
+            throw new IllegalArgumentException("Não é possível registrar pagamento para um plano inativo.");
+        }
         if (pagamento.getValor() == null || pagamento.getValor().compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("O valor do pagamento deve ser maior que zero");
         }
@@ -107,10 +113,23 @@ public class PagamentoService implements PagamentoIService {
     }
 
     @Override
+    public List<Pagamento> findAllIncluindoInativos() {
+        return pagamentoRepository.findAll();
+    }
+
+    @Override
     public List<Pagamento> findByAlunoId(Long alunoId) {
         if (alunoId == null) {
             throw new IllegalArgumentException("O ID do aluno e obrigatorio para listar os pagamentos");
         }
         return pagamentoRepository.findByAlunoIdAndAtivoTrue(alunoId);
+    }
+
+    @Override
+    public List<Pagamento> findByAlunoIdIncluindoInativos(Long alunoId) {
+        if (alunoId == null) {
+            throw new IllegalArgumentException("O ID do aluno e obrigatorio para listar os pagamentos");
+        }
+        return pagamentoRepository.findByAlunoId(alunoId);
     }
 }

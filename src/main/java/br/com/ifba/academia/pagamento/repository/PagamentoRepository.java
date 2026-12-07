@@ -9,6 +9,8 @@ import java.util.List;
 public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
     
     List<Pagamento> findByAlunoIdAndAtivoTrue(Long alunoId);
+
+    List<Pagamento> findByAlunoId(Long alunoId);
     
     List<Pagamento> findByAtivoTrue();
 }

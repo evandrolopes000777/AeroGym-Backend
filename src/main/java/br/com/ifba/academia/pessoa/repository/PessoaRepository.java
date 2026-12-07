@@ -9,8 +9,11 @@ import java.util.List;
 public interface PessoaRepository extends JpaRepository<Pessoa, Long> {
     
     boolean existsByCpf(String cpf);
+
+    boolean existsByCpfAndIdNot(String cpf, Long id);
     
     List<Pessoa> findByAtivoTrue();
+
+    List<Pessoa> findByAtivoTrueAndNomeContainingIgnoreCase(String nome);
     
-    List<Pessoa> findByNomeContainingIgnoreCase(String nome);
 }

@@ -11,6 +11,8 @@ public interface PlanoAlunoRepository extends JpaRepository<PlanoAluno, Long> {
     
     Optional<PlanoAluno> findByAlunoIdAndAtivoTrue(Long alunoId);
 
+    boolean existsByAlunoIdAndAtivoTrueAndIdNot(Long alunoId, Long id);
+
     List<PlanoAluno> findAllByAlunoIdAndAtivoTrue(Long alunoId);
     
     List<PlanoAluno> findByAtivoTrue();

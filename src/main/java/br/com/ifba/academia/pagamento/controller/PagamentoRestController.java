@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -54,16 +55,23 @@ public class PagamentoRestController {
 
     @GetMapping
     public List<PagamentoGetResponseDto> findAll(
+            @RequestParam(defaultValue = "false") boolean incluirInativos,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
-        return objectMapperUtil.mapAll(pagamentoService.findAll(), PagamentoGetResponseDto.class);
+        List<Pagamento> pagamentos = incluirInativos
+                ? pagamentoService.findAllIncluindoInativos() : pagamentoService.findAll();
+        return objectMapperUtil.mapAll(pagamentos, PagamentoGetResponseDto.class);
     }
 
     @GetMapping("/aluno/{alunoId}")
     public List<PagamentoGetResponseDto> findByAlunoId(@PathVariable Long alunoId,
+            @RequestParam(defaultValue = "false") boolean incluirInativos,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         exigirAcessoAoAluno(autorizacao, alunoId);
-        return objectMapperUtil.mapAll(pagamentoService.findByAlunoId(alunoId), PagamentoGetResponseDto.class);
+        List<Pagamento> pagamentos = incluirInativos
+                ? pagamentoService.findByAlunoIdIncluindoInativos(alunoId)
+                : pagamentoService.findByAlunoId(alunoId);
+        return objectMapperUtil.mapAll(pagamentos, PagamentoGetResponseDto.class);
     }
 
     @GetMapping("/{id}")

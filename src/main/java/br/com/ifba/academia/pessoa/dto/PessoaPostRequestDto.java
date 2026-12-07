@@ -3,6 +3,7 @@ package br.com.ifba.academia.pessoa.dto;
 import java.time.LocalDate;
 import lombok.Data;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -17,6 +18,7 @@ public class PessoaPostRequestDto {
     private String cpf;
     @Pattern(regexp = "|[0-9()+\\-\\s]{8,20}", message = "deve conter de 8 a 20 caracteres numéricos ou de formatação")
     private String telefone;
+    @NotNull(message = "é obrigatória")
     @Past(message = "deve estar no passado")
     private LocalDate dataNascimento;
     private Boolean isAdministrador;

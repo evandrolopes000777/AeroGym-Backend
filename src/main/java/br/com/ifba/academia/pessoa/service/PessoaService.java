@@ -2,6 +2,8 @@ package br.com.ifba.academia.pessoa.service;
 
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.repository.PessoaRepository;
+import br.com.ifba.academia.usuario.repository.UsuarioRepository;
+import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
@@ -15,6 +17,12 @@ public class PessoaService implements PessoaIService {
 
     @Autowired
     private PessoaRepository pessoaRepository;
+
+    @Autowired
+    private UsuarioRepository usuarioRepository;
+
+    @Autowired
+    private SessaoAutenticacaoService sessaoAutenticacaoService;
 
     @Override
     public List<Pessoa> findAll() {
@@ -32,7 +40,7 @@ public class PessoaService implements PessoaIService {
     @Override
     public List<Pessoa> findByNome(String nome) {
         if (nome != null && !nome.isBlank()) {
-            return pessoaRepository.findByNomeContainingIgnoreCase(nome);
+            return pessoaRepository.findByAtivoTrueAndNomeContainingIgnoreCase(nome);
         }
         throw new BusinessException("O nome para a pesquisa de alunos/funcionarios e obrigatorio");
     }
@@ -46,6 +54,7 @@ public class PessoaService implements PessoaIService {
         if (pessoa.getId() != null) {
             throw new BusinessException("Para cadastrar uma nova pessoa na academia o ID deve ser nulo");
         }
+        validarCpf(pessoa.getCpf());
         if (pessoaRepository.existsByCpf(pessoa.getCpf())) {
             throw new ConflictException("Já existe uma pessoa com este CPF cadastrada no sistema.");
         }
@@ -61,12 +70,28 @@ public class PessoaService implements PessoaIService {
             throw new BusinessException("Os dados da pessoa nao podem ser nulos");
         }
         if (pessoa.getId() != null) {
-            if (pessoaRepository.existsById(pessoa.getId())) {
-                return pessoaRepository.save(pessoa);
+            Pessoa pessoaAtual = pessoaRepository.findById(pessoa.getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Pessoa nao encontrada"));
+            validarCpf(pessoa.getCpf());
+            if (pessoaRepository.existsByCpfAndIdNot(pessoa.getCpf(), pessoa.getId())) {
+                throw new ConflictException("Já existe uma pessoa com este CPF cadastrada no sistema.");
             }
-            throw new ResourceNotFoundException("Pessoa nao encontrada");
+            pessoaAtual.setNome(pessoa.getNome());
+            pessoaAtual.setCpf(pessoa.getCpf());
+            pessoaAtual.setTelefone(pessoa.getTelefone());
+            pessoaAtual.setDataNascimento(pessoa.getDataNascimento());
+            if (pessoa.getIsAdministrador() != null) {
+                pessoaAtual.setIsAdministrador(pessoa.getIsAdministrador());
+            }
+            return pessoaRepository.save(pessoaAtual);
         }
         throw new BusinessException("Para atualizar os dados o ID e obrigatorio.");
+    }
+
+    private void validarCpf(String cpf) {
+        if (cpf == null || !cpf.matches("\\d{11}")) {
+            throw new BusinessException("O CPF deve conter exatamente 11 dígitos.");
+        }
     }
 
     @Override
@@ -79,6 +104,11 @@ public class PessoaService implements PessoaIService {
             if (Boolean.TRUE.equals(pessoaDb.getAtivo())) {
                 pessoaDb.setAtivo(false);
                 pessoaRepository.save(pessoaDb);
+                usuarioRepository.findByPessoaId(id).ifPresent(usuario -> {
+                    usuario.setAtivo(false);
+                    usuarioRepository.save(usuario);
+                    sessaoAutenticacaoService.revogarTodasDoUsuario(usuario.getId());
+                });
                 return;
             }
             throw new BusinessException("Esta pessoa ja consta como inativa no sistema");

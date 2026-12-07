@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.math.BigDecimal;
 
 @Service
 public class PlanoService implements PlanoIService {
@@ -47,6 +48,7 @@ public class PlanoService implements PlanoIService {
         if (plano.getId() != null) {
             throw new IllegalArgumentException("ERRO: o plano novo não deve ter um ID.");
         }
+        validarValor(plano.getValor());
 
         plano.setAtivo(true);
         return planoRepository.save(plano);
@@ -59,9 +61,13 @@ public class PlanoService implements PlanoIService {
             throw new IllegalArgumentException("ERRO: plano ou ID não pode ser nulo para o updatee.");
         }
         
-        this.findById(plano.getId());
+        Plano planoAtual = this.findById(plano.getId());
+        validarValor(plano.getValor());
 
-        return planoRepository.save(plano);
+        planoAtual.setNome(plano.getNome());
+        planoAtual.setDuracaoDias(plano.getDuracaoDias());
+        planoAtual.setValor(plano.getValor());
+        return planoRepository.save(planoAtual);
     }
 
     @Override
@@ -75,5 +81,11 @@ public class PlanoService implements PlanoIService {
 
         plano.setAtivo(false);
         planoRepository.save(plano);
+    }
+
+    private void validarValor(BigDecimal valor) {
+        if (valor == null || valor.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("O valor do plano deve ser maior que zero.");
+        }
     }
 }

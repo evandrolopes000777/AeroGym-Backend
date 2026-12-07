@@ -32,6 +32,12 @@ public class PlanoAlunoService implements PlanoAlunoIService {
         if (planoAluno.getPlano() == null || planoAluno.getPlano().getId() == null) {
             throw new IllegalArgumentException("O plano da academia deve ser selecionado para o vinculo.");
         }
+        if (!Boolean.TRUE.equals(planoAluno.getAluno().getAtivo())) {
+            throw new ConflictException("Não é possível matricular uma pessoa inativa.");
+        }
+        if (!Boolean.TRUE.equals(planoAluno.getPlano().getAtivo())) {
+            throw new ConflictException("Não é possível vincular um plano inativo.");
+        }
 
         Optional<PlanoAluno> planoAtivo = planoAlunoRepository.findByAlunoIdAndAtivoTrue(planoAluno.getAluno().getId());
         if (planoAtivo.isPresent()) {
@@ -61,14 +67,37 @@ public class PlanoAlunoService implements PlanoAlunoIService {
         if (planoAluno.getId() == null) {
             throw new IllegalArgumentException("O ID e obrigatorio para qualquer atualizacao.");
         }
-        if (!planoAlunoRepository.existsById(planoAluno.getId())) {
-            throw new ResourceNotFoundException("Registro de plano não encontrado no banco de dados.");
-        }
         if (planoAluno.getAluno() == null || planoAluno.getPlano() == null) {
             throw new IllegalArgumentException("Para atualizar, os objetos de Aluno e Plano nao podem ser removidos.");
         }
+        PlanoAluno atual = planoAlunoRepository.findById(planoAluno.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Registro de plano não encontrado no banco de dados."));
+        if (!Boolean.TRUE.equals(atual.getAtivo())) {
+            throw new ConflictException("Não é permitido editar uma matrícula cancelada.");
+        }
+        if (!Boolean.TRUE.equals(planoAluno.getAluno().getAtivo())) {
+            throw new ConflictException("Não é possível matricular uma pessoa inativa.");
+        }
+        if (!Boolean.TRUE.equals(planoAluno.getPlano().getAtivo())) {
+            throw new ConflictException("Não é possível vincular um plano inativo.");
+        }
+        if (planoAlunoRepository.existsByAlunoIdAndAtivoTrueAndIdNot(
+                planoAluno.getAluno().getId(), planoAluno.getId())) {
+            throw new ConflictException("Este aluno já possui outro plano ativo.");
+        }
+        if (planoAluno.getDataInicio() == null) {
+            throw new IllegalArgumentException("A data de início é obrigatória.");
+        }
+        Integer duracao = planoAluno.getPlano().getDuracaoDias();
+        if (duracao == null || duracao <= 0) {
+            throw new IllegalArgumentException("O plano selecionado possui uma duração inválida.");
+        }
 
-        return planoAlunoRepository.save(planoAluno);
+        atual.setAluno(planoAluno.getAluno());
+        atual.setPlano(planoAluno.getPlano());
+        atual.setDataInicio(planoAluno.getDataInicio());
+        atual.setDataVencimento(planoAluno.getDataInicio().plusDays(duracao));
+        return planoAlunoRepository.save(atual);
     }
 
     @Override

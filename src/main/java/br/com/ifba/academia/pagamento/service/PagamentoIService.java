@@ -8,8 +8,12 @@ public interface PagamentoIService {
     Pagamento findById(Long id);
     
     List<Pagamento> findAll();
+
+    List<Pagamento> findAllIncluindoInativos();
     
     List<Pagamento> findByAlunoId(Long alunoId);
+
+    List<Pagamento> findByAlunoIdIncluindoInativos(Long alunoId);
     
     void delete(Long id);
     
