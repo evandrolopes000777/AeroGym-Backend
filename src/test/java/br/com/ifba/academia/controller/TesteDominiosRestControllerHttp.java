@@ -25,8 +25,10 @@ import br.com.ifba.academia.pagamento.controller.PagamentoRestController;
 import br.com.ifba.academia.pagamento.entity.Pagamento;
 import br.com.ifba.academia.pagamento.service.PagamentoIService;
 import br.com.ifba.academia.pessoa.controller.PessoaRestController;
+import br.com.ifba.academia.pessoa.dto.EnderecoCepResponseDto;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
+import br.com.ifba.academia.pessoa.service.ViaCepService;
 import br.com.ifba.academia.plano.controller.PlanoRestController;
 import br.com.ifba.academia.plano.entity.Plano;
 import br.com.ifba.academia.plano.service.PlanoIService;
@@ -37,6 +39,10 @@ import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
 import java.util.List;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,6 +59,7 @@ class TesteDominiosRestControllerHttp {
     private static final Long ID_USUARIO = 7L;
 
     @Mock private PessoaIService pessoaService;
+    @Mock private ViaCepService viaCepService;
     @Mock private PlanoIService planoService;
     @Mock private ExercicioIService exercicioService;
     @Mock private PlanoAlunoIService planoAlunoService;
@@ -75,23 +82,26 @@ class TesteDominiosRestControllerHttp {
     void setUp() {
         MockitoAnnotations.openMocks(this);
         objectMapperUtil = new ObjectMapperUtil();
-        pessoas = MockMvcBuilders.standaloneSetup(
-                new PessoaRestController(pessoaService, objectMapperUtil, sessaoService)).build();
-        planos = MockMvcBuilders.standaloneSetup(
-                new PlanoRestController(planoService, objectMapperUtil, sessaoService)).build();
-        exercicios = MockMvcBuilders.standaloneSetup(
-                new ExercicioRestController(exercicioService, objectMapperUtil, sessaoService)).build();
-        planosAlunos = MockMvcBuilders.standaloneSetup(new PlanoAlunoRestController(
-                planoAlunoService, pessoaService, planoService, usuarioService, objectMapperUtil, sessaoService)).build();
-        pagamentos = MockMvcBuilders.standaloneSetup(new PagamentoRestController(
-                pagamentoService, pessoaService, planoService, usuarioService, objectMapperUtil, sessaoService)).build();
+        pessoas = criarMockMvc(new PessoaRestController(pessoaService, objectMapperUtil, sessaoService, viaCepService));
+        planos = criarMockMvc(new PlanoRestController(planoService, objectMapperUtil, sessaoService));
+        exercicios = criarMockMvc(new ExercicioRestController(exercicioService, objectMapperUtil, sessaoService));
+        planosAlunos = criarMockMvc(new PlanoAlunoRestController(
+                planoAlunoService, pessoaService, planoService, usuarioService, objectMapperUtil, sessaoService));
+        pagamentos = criarMockMvc(new PagamentoRestController(
+                pagamentoService, pessoaService, planoService, usuarioService, objectMapperUtil, sessaoService));
         fichas = MockMvcBuilders.standaloneSetup(new FichaTreinoRestController(
-                fichaTreinoService, pessoaService, exercicioService, usuarioService,
-                objectMapperUtil, sessaoService))
+                fichaTreinoService, pessoaService, exercicioService, usuarioService, objectMapperUtil, sessaoService))
+                .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
         controleAcesso = MockMvcBuilders.standaloneSetup(new ControleAcessoRestController(
                 controleAcessoService, usuarioService, sessaoService)).build();
+    }
+
+    private MockMvc criarMockMvc(Object controlador) {
+        return MockMvcBuilders.standaloneSetup(controlador)
+                .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
+                .build();
     }
 
     @Test

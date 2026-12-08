@@ -1,15 +1,21 @@
 package br.com.ifba.academia.pessoa.controller;
 
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.academia.infrastructure.pagination.PaginacaoUtil;
+import br.com.ifba.academia.pessoa.dto.EnderecoCepResponseDto;
 import br.com.ifba.academia.pessoa.dto.PessoaGetResponseDto;
 import br.com.ifba.academia.pessoa.dto.PessoaPostRequestDto;
 import br.com.ifba.academia.pessoa.dto.PessoaPutRequestDto;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
+import br.com.ifba.academia.pessoa.service.ViaCepService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,22 +34,36 @@ public class PessoaRestController {
     private final PessoaIService pessoaService;
     private final ObjectMapperUtil objectMapperUtil;
     private final SessaoAutenticacaoService sessaoAutenticacaoService;
+    private final ViaCepService viaCepService;
 
     public PessoaRestController(PessoaIService pessoaService, ObjectMapperUtil objectMapperUtil,
-            SessaoAutenticacaoService sessaoAutenticacaoService) {
+            SessaoAutenticacaoService sessaoAutenticacaoService, ViaCepService viaCepService) {
         this.pessoaService = pessoaService;
         this.objectMapperUtil = objectMapperUtil;
         this.sessaoAutenticacaoService = sessaoAutenticacaoService;
+        this.viaCepService = viaCepService;
     }
 
     @GetMapping
-    public List<PessoaGetResponseDto> findAll(
+    public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros,
             @RequestParam(required = false) String nome,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+        if (PaginacaoUtil.foiSolicitada(parametros)) {
+            Page<Pessoa> pessoas = nome == null || nome.isBlank()
+                    ? pessoaService.findAll(pageable) : pessoaService.findByNome(nome, pageable);
+            return pessoas.map(pessoa -> objectMapperUtil.map(pessoa, PessoaGetResponseDto.class));
+        }
         List<Pessoa> pessoas = nome == null || nome.isBlank()
                 ? pessoaService.findAll() : pessoaService.findByNome(nome);
         return objectMapperUtil.mapAll(pessoas, PessoaGetResponseDto.class);
+    }
+
+    @GetMapping("/cep/{cep}")
+    public EnderecoCepResponseDto buscarEnderecoPorCep(@PathVariable String cep,
+            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
+        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+        return viaCepService.buscarPorCep(cep);
     }
 
     @GetMapping("/{id}")

@@ -8,6 +8,8 @@ import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
@@ -30,6 +32,11 @@ public class PessoaService implements PessoaIService {
     }
 
     @Override
+    public Page<Pessoa> findAll(Pageable pageable) {
+        return pessoaRepository.findByAtivoTrue(pageable);
+    }
+
+    @Override
     public Pessoa findById(Long id) {
         if (id != null) {
             return pessoaRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Registro de pessoa nao encontrado"));
@@ -41,6 +48,14 @@ public class PessoaService implements PessoaIService {
     public List<Pessoa> findByNome(String nome) {
         if (nome != null && !nome.isBlank()) {
             return pessoaRepository.findByAtivoTrueAndNomeContainingIgnoreCase(nome);
+        }
+        throw new BusinessException("O nome para a pesquisa de alunos/funcionarios e obrigatorio");
+    }
+
+    @Override
+    public Page<Pessoa> findByNome(String nome, Pageable pageable) {
+        if (nome != null && !nome.isBlank()) {
+            return pessoaRepository.findByAtivoTrueAndNomeContainingIgnoreCase(nome, pageable);
         }
         throw new BusinessException("O nome para a pesquisa de alunos/funcionarios e obrigatorio");
     }
