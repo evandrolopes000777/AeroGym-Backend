@@ -1,6 +1,7 @@
 package br.com.ifba.academia.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
@@ -112,6 +113,99 @@ class TesteDominiosRestControllerHttp {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].nome").value("Ana"))
                 .andExpect(jsonPath("$[0].cpf").value("12345678901"));
+    }
+
+    @Test
+    void listaPessoasPaginadasMantendoFiltroPorNome() throws Exception {
+        when(pessoaService.findByNome(eq("Ana"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(pessoa(ID_PESSOA)), PageRequest.of(0, 1), 4));
+
+        pessoas.perform(get("/api/pessoas?nome=Ana&page=0&size=1")
+                        .header("Authorization", TOKEN_ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].cpf").value("12345678901"))
+                .andExpect(jsonPath("$.totalElements").value(4));
+    }
+
+    @Test
+    void listaPlanosPaginados() throws Exception {
+        when(planoService.findAll(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(plano()), PageRequest.of(0, 1), 2));
+
+        planos.perform(get("/api/planos?page=0&size=1").header("Authorization", TOKEN_ALUNO))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].nome").value("Mensal"))
+                .andExpect(jsonPath("$.totalPages").value(2));
+    }
+
+    @Test
+    void listaExerciciosPaginados() throws Exception {
+        when(exercicioService.findAll(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(exercicio()), PageRequest.of(0, 1), 1));
+
+        exercicios.perform(get("/api/exercicios?page=0&size=1").header("Authorization", TOKEN_ALUNO))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].nome").value("Agachamento"));
+    }
+
+    @Test
+    void listaVinculosPaginados() throws Exception {
+        PlanoAluno vinculo = new PlanoAluno();
+        vinculo.setId(9L);
+        vinculo.setAluno(pessoa(ID_PESSOA));
+        vinculo.setPlano(plano());
+        when(planoAlunoService.findAll(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(vinculo), PageRequest.of(0, 1), 1));
+
+        planosAlunos.perform(get("/api/planos-alunos?page=0&size=1").header("Authorization", TOKEN_ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].aluno.id").value(ID_PESSOA))
+                .andExpect(jsonPath("$.content[0].plano.nome").value("Mensal"));
+    }
+
+    @Test
+    void listaPagamentosPaginadosIncluindoEstornados() throws Exception {
+        Pagamento estornado = new Pagamento();
+        estornado.setId(10L);
+        estornado.setAluno(pessoa(ID_PESSOA));
+        estornado.setAtivo(false);
+        when(pagamentoService.findAllIncluindoInativos(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(estornado), PageRequest.of(0, 1), 1));
+
+        pagamentos.perform(get("/api/pagamentos?incluirInativos=true&page=0&size=1")
+                        .header("Authorization", TOKEN_ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].ativo").value(false))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void listaFichasPaginadas() throws Exception {
+        FichaTreino ficha = new FichaTreino();
+        ficha.setId(11L);
+        ficha.setDescricao("Treino A");
+        ficha.setAluno(pessoa(ID_PESSOA));
+        ficha.setAtivo(true);
+        when(fichaTreinoService.findAll(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(ficha), PageRequest.of(0, 1), 1));
+
+        fichas.perform(get("/api/fichas-treino?page=0&size=1").header("Authorization", TOKEN_ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].descricao").value("Treino A"));
+    }
+
+    @Test
+    void consultaCepPelaIntegracaoViaCep() throws Exception {
+        EnderecoCepResponseDto endereco = new EnderecoCepResponseDto();
+        endereco.setCep("01310-100");
+        endereco.setLocalidade("São Paulo");
+        endereco.setUf("SP");
+        when(viaCepService.buscarPorCep("01310-100")).thenReturn(endereco);
+
+        pessoas.perform(get("/api/pessoas/cep/01310-100").header("Authorization", TOKEN_ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.localidade").value("São Paulo"))
+                .andExpect(jsonPath("$.uf").value("SP"));
     }
 
     @Test

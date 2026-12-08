@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 public class PagamentoService implements PagamentoIService {
@@ -113,8 +115,18 @@ public class PagamentoService implements PagamentoIService {
     }
 
     @Override
+    public Page<Pagamento> findAll(Pageable pageable) {
+        return pagamentoRepository.findByAtivoTrue(pageable);
+    }
+
+    @Override
     public List<Pagamento> findAllIncluindoInativos() {
         return pagamentoRepository.findAll();
+    }
+
+    @Override
+    public Page<Pagamento> findAllIncluindoInativos(Pageable pageable) {
+        return pagamentoRepository.findAll(pageable);
     }
 
     @Override

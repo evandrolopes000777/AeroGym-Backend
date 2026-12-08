@@ -7,6 +7,7 @@
 | Java 17 | Linguagem e versão configurada no Maven |
 | Spring Boot 4.0.6 | Inicialização e configuração da aplicação |
 | Spring Web MVC | Endpoints REST e integração web |
+| Spring WebFlux `WebClient` | Consumo HTTP reativo do serviço público ViaCEP |
 | Spring Data JPA / Hibernate | Persistência e mapeamento objeto-relacional |
 | PostgreSQL | Banco relacional configurado por padrão |
 | ModelMapper 3.2.4 | Mapeamento objeto a objeto por `ObjectMapperUtil` |
@@ -28,6 +29,7 @@ As configurações ficam em `src/main/resources/application.properties`.
 | `DB_USERNAME` | `postgres` | Usuário do banco |
 | `DB_PASSWORD` | vazio | Senha do banco |
 | `AEROGYM_CORS_ALLOWED_ORIGINS` | `http://localhost:5173,https://aero-gym-react.vercel.app` | Origens CORS permitidas, separadas por vírgula |
+| `VIACEP_BASE_URL` | `https://viacep.com.br/ws` | URL base do serviço ViaCEP |
 | `BOOTSTRAP_ADMIN_LOGIN` | `admin@aerogym.local` | Login inicial de demonstração |
 | `BOOTSTRAP_ADMIN_PASSWORD` | `SenhaSuperForte` | Senha inicial de demonstração |
 | `BOOTSTRAP_ADMIN_CPF` | `00000000000` | CPF da pessoa associada ao administrador inicial |

@@ -10,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 public class FichaTreinoService implements FichaTreinoIService {
@@ -103,6 +105,11 @@ public class FichaTreinoService implements FichaTreinoIService {
     @Override
     public List<FichaTreino> findAll() {
         return fichaTreinoRepository.findByAtivoTrue();
+    }
+
+    @Override
+    public Page<FichaTreino> findAll(Pageable pageable) {
+        return fichaTreinoRepository.findByAtivoTrue(pageable);
     }
 
     @Override

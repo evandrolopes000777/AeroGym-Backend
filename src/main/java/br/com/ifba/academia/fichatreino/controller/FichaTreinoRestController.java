@@ -10,6 +10,7 @@ import br.com.ifba.academia.fichatreino.entity.FichaTreino;
 import br.com.ifba.academia.fichatreino.entity.ItemFicha;
 import br.com.ifba.academia.fichatreino.service.FichaTreinoIService;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.academia.infrastructure.pagination.PaginacaoUtil;
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
@@ -20,6 +21,9 @@ import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +35,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -56,9 +61,13 @@ public class FichaTreinoRestController {
     }
 
     @GetMapping
-    public List<FichaTreinoGetResponseDto> findAll(
+    public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+        if (PaginacaoUtil.foiSolicitada(parametros)) {
+            Page<FichaTreino> fichas = fichaTreinoService.findAll(pageable);
+            return fichas.map(ficha -> objectMapperUtil.map(ficha, FichaTreinoGetResponseDto.class));
+        }
         return objectMapperUtil.mapAll(fichaTreinoService.findAll(), FichaTreinoGetResponseDto.class);
     }
 

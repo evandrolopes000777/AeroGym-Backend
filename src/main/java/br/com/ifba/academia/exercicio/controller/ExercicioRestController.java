@@ -6,10 +6,14 @@ import br.com.ifba.academia.exercicio.dto.ExercicioPutRequestDto;
 import br.com.ifba.academia.exercicio.entity.Exercicio;
 import br.com.ifba.academia.exercicio.service.ExercicioIService;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.academia.infrastructure.pagination.PaginacaoUtil;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +23,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -36,9 +41,13 @@ public class ExercicioRestController {
     }
 
     @GetMapping
-    public List<ExercicioGetResponseDto> findAll(
+    public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirSessaoValida(autorizacao);
+        if (PaginacaoUtil.foiSolicitada(parametros)) {
+            Page<Exercicio> exercicios = exercicioService.findAll(pageable);
+            return exercicios.map(exercicio -> objectMapperUtil.map(exercicio, ExercicioGetResponseDto.class));
+        }
         return objectMapperUtil.mapAll(exercicioService.findAll(), ExercicioGetResponseDto.class);
     }
 

@@ -23,6 +23,9 @@ import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
 import java.util.List;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
@@ -30,6 +33,7 @@ import org.mockito.MockitoAnnotations;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.web.server.ResponseStatusException;
 
 class TesteUsuarioRestControllerHttp {
@@ -44,6 +48,7 @@ class TesteUsuarioRestControllerHttp {
         UsuarioRestController controlador = new UsuarioRestController(
                 usuarioService, pessoaService, sessaoAutenticacaoService, new ObjectMapperUtil());
         requisicoes = MockMvcBuilders.standaloneSetup(controlador)
+                .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
     }
@@ -57,6 +62,21 @@ class TesteUsuarioRestControllerHttp {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("\"login\":\"ana\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.containsString("senha"))));
+    }
+
+    @Test
+    void getListaUsuariosPaginadaRetornaContentEMetadados() throws Exception {
+        when(usuarioService.findAll(org.mockito.ArgumentMatchers.any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(usuario(1L, "ana")), PageRequest.of(0, 1), 3));
+
+        requisicoes.perform(get("/api/usuarios?page=0&size=1").header("Authorization", "Bearer token"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
+                        "$.content[0].login").value("ana"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
+                        "$.totalElements").value(3))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
+                        "$.size").value(1));
     }
 
     @Test

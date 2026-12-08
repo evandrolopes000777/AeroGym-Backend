@@ -9,6 +9,8 @@ import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.repository.UsuarioRepository;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
@@ -103,6 +105,11 @@ public class UsuarioService implements UsuarioIService {
     @Override
     public List<Usuario> findAll() {
         return usuarioRepository.findByAtivoTrue();
+    }
+
+    @Override
+    public Page<Usuario> findAll(Pageable pageable) {
+        return usuarioRepository.findByAtivoTrue(pageable);
     }
 
     @Override

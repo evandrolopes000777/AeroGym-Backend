@@ -3,6 +3,7 @@ package br.com.ifba.academia.usuario.controller;
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.academia.infrastructure.pagination.PaginacaoUtil;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.usuario.dto.UsuarioGetResponseDto;
@@ -16,6 +17,9 @@ import br.com.ifba.academia.usuario.service.UsuarioIService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +31,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -48,9 +53,13 @@ public class UsuarioRestController {
     }
 
     @GetMapping
-    public List<UsuarioGetResponseDto> findAll(
+    public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+        if (PaginacaoUtil.foiSolicitada(parametros)) {
+            Page<Usuario> usuarios = usuarioService.findAll(pageable);
+            return usuarios.map(usuario -> objectMapperUtil.map(usuario, UsuarioGetResponseDto.class));
+        }
         return objectMapperUtil.mapAll(usuarioService.findAll(), UsuarioGetResponseDto.class);
     }
 

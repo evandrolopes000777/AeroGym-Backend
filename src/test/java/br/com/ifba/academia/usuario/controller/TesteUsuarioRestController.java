@@ -20,11 +20,13 @@ import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.web.server.ResponseStatusException;
 
 class TesteUsuarioRestController {
@@ -43,7 +45,9 @@ class TesteUsuarioRestController {
     @Test
     void listaUsuariosAtivos() {
         when(usuarioService.findAll()).thenReturn(List.of(usuario(1L, "ana", "ALUNO")));
-        var resposta = controlador.findAll("Bearer token");
+        @SuppressWarnings("unchecked")
+        List<br.com.ifba.academia.usuario.dto.UsuarioGetResponseDto> resposta = (List<br.com.ifba.academia.usuario.dto.UsuarioGetResponseDto>) controlador
+                .findAll(PageRequest.of(0, 20), Map.of(), "Bearer token");
         assertEquals(1, resposta.size());
         assertEquals("ana", resposta.get(0).login());
         verify(sessaoAutenticacaoService).exigirAdministrador("Bearer token");
@@ -55,7 +59,7 @@ class TesteUsuarioRestController {
                 .when(sessaoAutenticacaoService).exigirAdministrador("Bearer invalido");
 
         ResponseStatusException erro = assertThrows(ResponseStatusException.class,
-                () -> controlador.findAll("Bearer invalido"));
+                () -> controlador.findAll(PageRequest.of(0, 20), Map.of(), "Bearer invalido"));
 
         assertEquals(HttpStatus.UNAUTHORIZED, erro.getStatusCode());
     }

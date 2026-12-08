@@ -1,6 +1,7 @@
 package br.com.ifba.academia.pagamento.controller;
 
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.academia.infrastructure.pagination.PaginacaoUtil;
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import br.com.ifba.academia.pagamento.dto.PagamentoGetResponseDto;
 import br.com.ifba.academia.pagamento.dto.PagamentoPostRequestDto;
@@ -17,7 +18,10 @@ import br.com.ifba.academia.usuario.service.UsuarioIService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -54,10 +58,15 @@ public class PagamentoRestController {
     }
 
     @GetMapping
-    public List<PagamentoGetResponseDto> findAll(
+    public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros,
             @RequestParam(defaultValue = "false") boolean incluirInativos,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+        if (PaginacaoUtil.foiSolicitada(parametros)) {
+            Page<Pagamento> pagamentos = incluirInativos
+                    ? pagamentoService.findAllIncluindoInativos(pageable) : pagamentoService.findAll(pageable);
+            return pagamentos.map(pagamento -> objectMapperUtil.map(pagamento, PagamentoGetResponseDto.class));
+        }
         List<Pagamento> pagamentos = incluirInativos
                 ? pagamentoService.findAllIncluindoInativos() : pagamentoService.findAll();
         return objectMapperUtil.mapAll(pagamentos, PagamentoGetResponseDto.class);

@@ -25,7 +25,9 @@ As rotas usam tokens Bearer; operações administrativas exigem perfil administr
 
 ## Tecnologias
 
-Java 17, Spring Boot, Spring Web, Spring Data JPA e PostgreSQL.
+Java 17, Spring Boot, Spring Web MVC, Spring Data JPA, WebClient e PostgreSQL.
+
+As listagens principais aceitam paginação Spring Data por `page`, `size` e `sort`. O backend também consulta o ViaCEP pela rota administrativa `/api/pessoas/cep/{cep}`.
 
 ## Documentação detalhada
 

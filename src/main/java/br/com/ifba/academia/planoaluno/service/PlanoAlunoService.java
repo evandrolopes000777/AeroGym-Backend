@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 public class PlanoAlunoService implements PlanoAlunoIService {
@@ -130,6 +132,11 @@ public class PlanoAlunoService implements PlanoAlunoIService {
     @Override
     public List<PlanoAluno> findAll() {
         return planoAlunoRepository.findByAtivoTrue();
+    }
+
+    @Override
+    public Page<PlanoAluno> findAll(Pageable pageable) {
+        return planoAlunoRepository.findByAtivoTrue(pageable);
     }
 
     @Override

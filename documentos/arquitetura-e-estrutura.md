@@ -8,17 +8,18 @@ O código Java está sob `src/main/java/br/com/ifba/academia`. Os pacotes são s
 br.com.ifba.academia
 ├── AcademiaApplication.java
 ├── infrastructure
-│   ├── config       # CORS, senha e criação inicial de administrador
+│   ├── config       # CORS, WebClient, senha e criação inicial de administrador
 │   ├── entity       # classe base das entidades persistidas
 │   ├── exception    # exceções HTTP e resposta padronizada de erro
-│   └── mapper       # conversão entre entidades e DTOs
+│   ├── mapper       # conversão entre entidades e DTOs
+│   └── pagination   # detecção de pedidos paginados
 ├── usuario
 │   ├── controller   # adapters internos e controllers REST
 │   ├── dto          # contratos da API de usuário
 │   ├── entity       # credenciais e perfil
 │   ├── repository   # acesso JPA
 │   ├── service      # regras de usuário e sessão
-├── pessoa           # DTOs, controller, entidade, repositório e serviço
+├── pessoa           # DTOs, controllers, entidade, repositório e serviços, incluindo ViaCEP
 ├── plano            # DTOs, controller, entidade, repositório e serviço
 ├── planoaluno       # DTOs, controller, entidade, repositório e serviço
 ├── pagamento        # DTOs, controller, entidade, repositório e serviço
@@ -54,6 +55,8 @@ Cliente HTTP / frontend web
 ```
 
 Os recursos REST incluem usuários, pessoas, planos, vínculos aluno-plano, pagamentos, exercícios, fichas de treino e consulta de controle de acesso. As rotas e suas regras de autorização estão descritas em [api-rest.md](api-rest.md).
+
+As listagens principais usam `Pageable` e os serviços retornam `Page` para consultas paginadas. Os controllers convertem o conteúdo da página para DTOs com `Page.map`; sem parâmetros de paginação, mantêm as respostas em lista para compatibilidade. A consulta de CEP no módulo `pessoa` usa `WebClient` configurado pela infraestrutura.
 
 Quando uma exceção chega à camada HTTP, `ApiExceptionHandler` converte-a em um `ErrorResponse` com status, mensagem e caminho da requisição.
 

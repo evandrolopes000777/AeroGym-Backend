@@ -6,6 +6,12 @@ O endereço local padrão é `http://localhost:8080`. Os contratos HTTP usam DTO
 
 `POST /api/usuarios/login` não exige token. A resposta contém os dados públicos do usuário e um token. As demais rotas exigem `Authorization: Bearer <token>`. Ações de escrita e consultas administrativas exigem perfil `ADMIN`; alunos podem consultar os próprios planos, pagamentos, fichas e situação de acesso. Os tokens são armazenados como hash no PostgreSQL, não expiram por tempo e são revogados no logout ou quando a conta é alterada/desativada. Se a conta estiver inativa, o token também é recusado.
 
+## Paginação
+
+As listagens principais aceitam `page`, `size` e `sort`, usando o formato do Spring Data. `page` começa em zero; `size` define quantos itens vêm na página e `sort` aceita propriedade e direção, por exemplo `sort=nome,asc`. Ao enviar qualquer um desses parâmetros, a resposta inclui `content` e metadados como `totalElements`, `totalPages`, `number` e `size`. Sem eles, a resposta permanece como uma lista JSON para compatibilidade com clientes existentes.
+
+Exemplo: `GET /api/pessoas?page=0&size=10&sort=nome,asc`. Filtros existentes, como `nome` e `incluirInativos`, continuam aplicados junto com a paginação.
+
 ## Rotas
 
 | Método | Rota | Acesso | Resultado esperado |
@@ -24,6 +30,7 @@ O endereço local padrão é `http://localhost:8080`. Os contratos HTTP usam DTO
 | Método | Rota | Acesso | Resultado esperado |
 |---|---|---|---|
 | `GET` | `/api/pessoas` | Administrador | 200 com pessoas ativas |
+| `GET` | `/api/pessoas/cep/{cep}` | Administrador | Consulta o endereço do CEP no ViaCEP |
 | `GET` | `/api/pessoas/{id}` | Administrador | 200 ou 404 |
 | `POST` | `/api/pessoas` | Administrador | 201 |
 | `PUT` | `/api/pessoas/{id}` | Administrador | 200 |
@@ -60,6 +67,8 @@ O endereço local padrão é `http://localhost:8080`. Os contratos HTTP usam DTO
 IDs de relações são enviados nos DTOs de entrada. Por exemplo, vínculo aluno-plano recebe `alunoId` e `planoId`; ficha recebe `alunoId` e itens com `exercicioId`. A API resolve esses IDs para as entidades correspondentes antes de salvar.
 
 Na atualização de matrícula, o backend mantém o vínculo ativo, atualiza aluno/plano/data de início e recalcula o vencimento pela duração do plano. Para encerrar o vínculo, use `DELETE`; vencimento calculado e estado ativo não são alterações livres.
+
+A consulta `/api/pessoas/cep/{cep}` aceita oito dígitos, com ou sem hífen, e retorna os dados de endereço disponibilizados pelo ViaCEP. O serviço externo pode ser configurado pela variável `VIACEP_BASE_URL`; CEP inválido retorna 400, CEP inexistente retorna 404 e falha de comunicação retorna 502.
 
 ## Corpos de requisição
 
@@ -100,6 +109,7 @@ As respostas de usuário incluem `id`, `login`, `perfil`, `ativo` e um resumo da
 | 403 | Token válido sem perfil de administrador |
 | 404 | Usuário ou pessoa referenciada não encontrada |
 | 409 | Login ou CPF duplicado |
+| 502 | Serviço externo indisponível ou resposta inválida |
 | 500 | Erro inesperado não classificado |
 
 O registro de pagamento pode receber `planoId`; o frontend o envia para vincular o valor ao plano atual. Para compatibilidade com registros antigos, pagamentos sem plano vinculado ainda são considerados pelo controle financeiro quando feitos durante o período vigente. Quando há vínculo, o acesso considera somente pagamentos daquele plano e libera após a soma dos pagamentos ativos cobrir o valor contratado.

@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.math.BigDecimal;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 public class PlanoService implements PlanoIService {
@@ -32,11 +34,24 @@ public class PlanoService implements PlanoIService {
     }
 
     @Override
+    public Page<Plano> findAll(Pageable pageable) {
+        return planoRepository.findByAtivoTrue(pageable);
+    }
+
+    @Override
     public List<Plano> findByNome(String nome) {
         if (nome == null || nome.isBlank()) {
             throw new IllegalArgumentException("ERRO: o nome não pode ser vazio.");
         }
         return planoRepository.findByAtivoTrueAndNomeContainingIgnoreCase(nome);
+    }
+
+    @Override
+    public Page<Plano> findByNome(String nome, Pageable pageable) {
+        if (nome == null || nome.isBlank()) {
+            throw new IllegalArgumentException("ERRO: o nome não pode ser vazio.");
+        }
+        return planoRepository.findByAtivoTrueAndNomeContainingIgnoreCase(nome, pageable);
     }
 
     @Override

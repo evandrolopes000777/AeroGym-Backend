@@ -1,6 +1,7 @@
 package br.com.ifba.academia.plano.controller;
 
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.academia.infrastructure.pagination.PaginacaoUtil;
 import br.com.ifba.academia.plano.dto.PlanoGetResponseDto;
 import br.com.ifba.academia.plano.dto.PlanoPostRequestDto;
 import br.com.ifba.academia.plano.dto.PlanoPutRequestDto;
@@ -10,6 +11,9 @@ import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,10 +41,15 @@ public class PlanoRestController {
     }
 
     @GetMapping
-    public List<PlanoGetResponseDto> findAll(
+    public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros,
             @RequestParam(required = false) String nome,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirSessaoValida(autorizacao);
+        if (PaginacaoUtil.foiSolicitada(parametros)) {
+            Page<Plano> planos = nome == null || nome.isBlank()
+                    ? planoService.findAll(pageable) : planoService.findByNome(nome, pageable);
+            return planos.map(plano -> objectMapperUtil.map(plano, PlanoGetResponseDto.class));
+        }
         List<Plano> planos = nome == null || nome.isBlank()
                 ? planoService.findAll() : planoService.findByNome(nome);
         return objectMapperUtil.mapAll(planos, PlanoGetResponseDto.class);

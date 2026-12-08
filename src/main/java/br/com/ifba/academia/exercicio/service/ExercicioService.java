@@ -8,6 +8,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 public class ExercicioService implements ExercicioIService {
@@ -86,5 +88,10 @@ public class ExercicioService implements ExercicioIService {
     @Override
     public List<Exercicio> findAll() {
         return exercicioRepository.findByAtivoTrue();
+    }
+
+    @Override
+    public Page<Exercicio> findAll(Pageable pageable) {
+        return exercicioRepository.findByAtivoTrue(pageable);
     }
 }
