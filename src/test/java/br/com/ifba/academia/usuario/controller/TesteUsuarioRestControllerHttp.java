@@ -21,6 +21,7 @@ import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
+import br.com.ifba.academia.usuario.service.CadastroAlunoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
 import java.util.List;
 import org.springframework.data.domain.PageImpl;
@@ -40,13 +41,14 @@ class TesteUsuarioRestControllerHttp {
     @Mock private UsuarioIService usuarioService;
     @Mock private PessoaIService pessoaService;
     @Mock private SessaoAutenticacaoService sessaoAutenticacaoService;
+    @Mock private CadastroAlunoService cadastroAlunoService;
     private MockMvc requisicoes;
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
         UsuarioRestController controlador = new UsuarioRestController(
-                usuarioService, pessoaService, sessaoAutenticacaoService, new ObjectMapperUtil());
+                usuarioService, pessoaService, sessaoAutenticacaoService, new ObjectMapperUtil(), cadastroAlunoService);
         requisicoes = MockMvcBuilders.standaloneSetup(controlador)
                 .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
                 .setControllerAdvice(new ApiExceptionHandler())

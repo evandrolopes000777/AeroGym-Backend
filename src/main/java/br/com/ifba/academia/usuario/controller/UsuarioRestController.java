@@ -7,12 +7,14 @@ import br.com.ifba.academia.infrastructure.pagination.PaginacaoUtil;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.usuario.dto.UsuarioGetResponseDto;
+import br.com.ifba.academia.usuario.dto.CadastroAlunoRequestDto;
 import br.com.ifba.academia.usuario.dto.UsuarioLoginRequestDto;
 import br.com.ifba.academia.usuario.dto.UsuarioLoginResponseDto;
 import br.com.ifba.academia.usuario.dto.UsuarioPostRequestDto;
 import br.com.ifba.academia.usuario.dto.UsuarioPutRequestDto;
 import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
+import br.com.ifba.academia.usuario.service.CadastroAlunoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -42,14 +44,17 @@ public class UsuarioRestController {
     private final PessoaIService pessoaService;
     private final SessaoAutenticacaoService sessaoAutenticacaoService;
     private final ObjectMapperUtil objectMapperUtil;
+    private final CadastroAlunoService cadastroAlunoService;
 
     @Autowired
     public UsuarioRestController(UsuarioIService usuarioService, PessoaIService pessoaService,
-            SessaoAutenticacaoService sessaoAutenticacaoService, ObjectMapperUtil objectMapperUtil) {
+            SessaoAutenticacaoService sessaoAutenticacaoService, ObjectMapperUtil objectMapperUtil,
+            CadastroAlunoService cadastroAlunoService) {
         this.usuarioService = usuarioService;
         this.pessoaService = pessoaService;
         this.sessaoAutenticacaoService = sessaoAutenticacaoService;
         this.objectMapperUtil = objectMapperUtil;
+        this.cadastroAlunoService = cadastroAlunoService;
     }
 
     @GetMapping
@@ -80,6 +85,16 @@ public class UsuarioRestController {
         Usuario usuario = objectMapperUtil.map(requisicao, Usuario.class);
         associarPessoa(requisicao.getPessoaId(), usuario);
         Usuario salvo = usuarioService.save(usuario);
+        return ResponseEntity.created(URI.create("/api/usuarios/" + salvo.getId()))
+                .body(objectMapperUtil.map(salvo, UsuarioGetResponseDto.class));
+    }
+
+    @PostMapping("/alunos")
+    public ResponseEntity<UsuarioGetResponseDto> cadastrarAluno(
+            @Valid @RequestBody CadastroAlunoRequestDto requisicao,
+            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
+        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+        Usuario salvo = cadastroAlunoService.cadastrar(requisicao);
         return ResponseEntity.created(URI.create("/api/usuarios/" + salvo.getId()))
                 .body(objectMapperUtil.map(salvo, UsuarioGetResponseDto.class));
     }

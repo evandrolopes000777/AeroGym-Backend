@@ -18,6 +18,7 @@ import br.com.ifba.academia.usuario.dto.UsuarioPostRequestDto;
 import br.com.ifba.academia.usuario.dto.UsuarioPutRequestDto;
 import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
+import br.com.ifba.academia.usuario.service.CadastroAlunoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
 import java.util.List;
 import java.util.Map;
@@ -33,13 +34,14 @@ class TesteUsuarioRestController {
     @Mock private UsuarioIService usuarioService;
     @Mock private PessoaIService pessoaService;
     @Mock private SessaoAutenticacaoService sessaoAutenticacaoService;
+    @Mock private CadastroAlunoService cadastroAlunoService;
     private UsuarioRestController controlador;
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
         controlador = new UsuarioRestController(
-                usuarioService, pessoaService, sessaoAutenticacaoService, new ObjectMapperUtil());
+                usuarioService, pessoaService, sessaoAutenticacaoService, new ObjectMapperUtil(), cadastroAlunoService);
     }
 
     @Test

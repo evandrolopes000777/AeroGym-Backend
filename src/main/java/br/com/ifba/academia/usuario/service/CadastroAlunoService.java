@@ -1,0 +1,39 @@
+package br.com.ifba.academia.usuario.service;
+
+import br.com.ifba.academia.pessoa.entity.Pessoa;
+import br.com.ifba.academia.pessoa.service.PessoaIService;
+import br.com.ifba.academia.usuario.dto.CadastroAlunoRequestDto;
+import br.com.ifba.academia.usuario.entity.Usuario;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class CadastroAlunoService {
+    private final PessoaIService pessoaService;
+    private final UsuarioIService usuarioService;
+
+    public CadastroAlunoService(PessoaIService pessoaService, UsuarioIService usuarioService) {
+        this.pessoaService = pessoaService;
+        this.usuarioService = usuarioService;
+    }
+
+    @Transactional
+    public Usuario cadastrar(CadastroAlunoRequestDto requisicao) {
+        Pessoa pessoa = new Pessoa();
+        pessoa.setNome(requisicao.getNome().trim());
+        pessoa.setCpf(requisicao.getCpf());
+        pessoa.setTelefone(requisicao.getTelefone() == null ? null : requisicao.getTelefone().trim());
+        pessoa.setDataNascimento(requisicao.getDataNascimento());
+        pessoa.setIsAdministrador(false);
+
+        Pessoa pessoaSalva = pessoaService.save(pessoa);
+
+        Usuario usuario = new Usuario();
+        usuario.setLogin(requisicao.getLogin().trim());
+        usuario.setSenha(requisicao.getSenha());
+        usuario.setPerfil("ALUNO");
+        usuario.setPessoa(pessoaSalva);
+
+        return usuarioService.save(usuario);
+    }
+}
