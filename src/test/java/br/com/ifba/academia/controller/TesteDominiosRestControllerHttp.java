@@ -25,6 +25,7 @@ import br.com.ifba.academia.infrastructure.exception.ApiExceptionHandler;
 import br.com.ifba.academia.pagamento.controller.PagamentoRestController;
 import br.com.ifba.academia.pagamento.entity.Pagamento;
 import br.com.ifba.academia.pagamento.service.PagamentoIService;
+import br.com.ifba.academia.pagamento.service.PagamentoComMatriculaService;
 import br.com.ifba.academia.pessoa.controller.PessoaRestController;
 import br.com.ifba.academia.pessoa.dto.EnderecoCepResponseDto;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
@@ -65,6 +66,7 @@ class TesteDominiosRestControllerHttp {
     @Mock private ExercicioIService exercicioService;
     @Mock private PlanoAlunoIService planoAlunoService;
     @Mock private PagamentoIService pagamentoService;
+    @Mock private PagamentoComMatriculaService pagamentoComMatriculaService;
     @Mock private FichaTreinoIService fichaTreinoService;
     @Mock private ControleAcessoIService controleAcessoService;
     @Mock private UsuarioIService usuarioService;
@@ -89,7 +91,8 @@ class TesteDominiosRestControllerHttp {
         planosAlunos = criarMockMvc(new PlanoAlunoRestController(
                 planoAlunoService, pessoaService, planoService, usuarioService, objectMapperUtil, sessaoService));
         pagamentos = criarMockMvc(new PagamentoRestController(
-                pagamentoService, pessoaService, planoService, usuarioService, objectMapperUtil, sessaoService));
+                pagamentoService, pagamentoComMatriculaService, pessoaService, planoService,
+                usuarioService, objectMapperUtil, sessaoService));
         fichas = MockMvcBuilders.standaloneSetup(new FichaTreinoRestController(
                 fichaTreinoService, pessoaService, exercicioService, usuarioService, objectMapperUtil, sessaoService))
                 .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())

@@ -8,6 +8,7 @@ import br.com.ifba.academia.pagamento.dto.PagamentoPostRequestDto;
 import br.com.ifba.academia.pagamento.dto.PagamentoPutRequestDto;
 import br.com.ifba.academia.pagamento.entity.Pagamento;
 import br.com.ifba.academia.pagamento.service.PagamentoIService;
+import br.com.ifba.academia.pagamento.service.PagamentoComMatriculaService;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.plano.entity.Plano;
@@ -40,16 +41,19 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/pagamentos")
 public class PagamentoRestController {
     private final PagamentoIService pagamentoService;
+    private final PagamentoComMatriculaService pagamentoComMatriculaService;
     private final PessoaIService pessoaService;
     private final PlanoIService planoService;
     private final UsuarioIService usuarioService;
     private final ObjectMapperUtil objectMapperUtil;
     private final SessaoAutenticacaoService sessaoAutenticacaoService;
 
-    public PagamentoRestController(PagamentoIService pagamentoService, PessoaIService pessoaService,
+    public PagamentoRestController(PagamentoIService pagamentoService,
+            PagamentoComMatriculaService pagamentoComMatriculaService, PessoaIService pessoaService,
             PlanoIService planoService, UsuarioIService usuarioService, ObjectMapperUtil objectMapperUtil,
             SessaoAutenticacaoService sessaoAutenticacaoService) {
         this.pagamentoService = pagamentoService;
+        this.pagamentoComMatriculaService = pagamentoComMatriculaService;
         this.pessoaService = pessoaService;
         this.planoService = planoService;
         this.usuarioService = usuarioService;
@@ -99,6 +103,22 @@ public class PagamentoRestController {
         Pagamento pagamento = objectMapperUtil.map(requisicao, Pagamento.class);
         associarReferencias(requisicao.getAlunoId(), requisicao.getPlanoId(), pagamento);
         Pagamento salvo = pagamentoService.save(pagamento);
+        return ResponseEntity.created(URI.create("/api/pagamentos/" + salvo.getId()))
+                .body(objectMapperUtil.map(salvo, PagamentoGetResponseDto.class));
+    }
+
+    @PostMapping("/com-plano")
+    public ResponseEntity<PagamentoGetResponseDto> saveComPlano(
+            @Valid @RequestBody PagamentoPostRequestDto requisicao,
+            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
+        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+        exigirRequisicao(requisicao);
+        if (requisicao.getPlanoId() == null) {
+            throw new BusinessException("O plano é obrigatório para registrar este pagamento.");
+        }
+        Pagamento pagamento = objectMapperUtil.map(requisicao, Pagamento.class);
+        associarReferencias(requisicao.getAlunoId(), requisicao.getPlanoId(), pagamento);
+        Pagamento salvo = pagamentoComMatriculaService.registrar(pagamento);
         return ResponseEntity.created(URI.create("/api/pagamentos/" + salvo.getId()))
                 .body(objectMapperUtil.map(salvo, PagamentoGetResponseDto.class));
     }

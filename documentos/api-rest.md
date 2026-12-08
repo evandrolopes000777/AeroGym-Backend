@@ -20,6 +20,7 @@ Exemplo: `GET /api/pessoas?page=0&size=10&sort=nome,asc`. Filtros existentes, co
 | `GET` | `/api/usuarios` | Administrador | 200 com lista de usuários ativos |
 | `GET` | `/api/usuarios/{id}` | Administrador | 200 com usuário; 404 se ausente |
 | `POST` | `/api/usuarios` | Administrador | 201, cabeçalho `Location` e usuário criado |
+| `POST` | `/api/usuarios/alunos` | Administrador | Cria os dados pessoais e a conta do aluno na mesma operação |
 | `PUT` | `/api/usuarios/{id}` | Administrador | 200 com dados atualizados |
 | `DELETE` | `/api/usuarios/{id}` | Administrador | 204 após desativação lógica; para aluno, desativa também a pessoa associada |
 | `DELETE` | `/api/usuarios/{id}/aluno` | Administrador | Desativa conta e pessoa do aluno na mesma transação e revoga suas sessões |
@@ -57,6 +58,7 @@ Exemplo: `GET /api/pessoas?page=0&size=10&sort=nome,asc`. Filtros existentes, co
 | `GET` | `/api/pagamentos/aluno/{alunoId}` | Administrador ou o próprio aluno | Lista pagamentos ativos do aluno; `?incluirInativos=true` inclui estornados |
 | `GET` | `/api/pagamentos/{id}` | Administrador ou o próprio aluno | Consulta pagamento |
 | `POST`, `PUT`, `DELETE` | `/api/pagamentos`, `/api/pagamentos/{id}` | Administrador | Registra, atualiza ou estorna pagamento |
+| `POST` | `/api/pagamentos/com-plano` | Administrador | Registra o pagamento e cria ou atualiza a matrícula para o plano escolhido na mesma transação |
 | `GET` | `/api/fichas-treino` | Administrador | Lista fichas ativas |
 | `GET` | `/api/fichas-treino/aluno/{alunoId}` | Administrador ou o próprio aluno | Lista fichas do aluno |
 | `GET` | `/api/fichas-treino/aluno/{alunoId}/atual` | Administrador ou o próprio aluno | Consulta ficha mais recente ativa |
@@ -92,6 +94,19 @@ Criação:
 }
 ```
 
+Cadastro integrado de aluno:
+
+```json
+{
+  "nome": "Ana Silva",
+  "cpf": "12345678901",
+  "telefone": "71999999999",
+  "dataNascimento": "2000-01-01",
+  "login": "ana.silva",
+  "senha": "senha-forte"
+}
+```
+
 O ID do usuário não é aceito no cadastro porque é gerado pelo banco. `pessoaId` aponta para uma pessoa já cadastrada. Na atualização, `senha` e `pessoaId` podem ser omitidos para preservar os valores atuais; uma senha em branco não troca a senha existente.
 
 ## Respostas e segurança
@@ -115,5 +130,7 @@ As respostas de usuário incluem `id`, `login`, `perfil`, `ativo` e um resumo da
 O registro de pagamento pode receber `planoId`; o frontend o envia para vincular o valor ao plano atual. Para compatibilidade com registros antigos, pagamentos sem plano vinculado ainda são considerados pelo controle financeiro quando feitos durante o período vigente. Quando há vínculo, o acesso considera somente pagamentos daquele plano e libera após a soma dos pagamentos ativos cobrir o valor contratado.
 
 O controle de acesso também bloqueia pessoas inativas ou inexistentes, planos vencidos e pendências financeiras. Para parcelas, o sistema soma os pagamentos ativos associados ao plano atual e registrados desde o início do vínculo.
+
+O endpoint `POST /api/pagamentos/com-plano` recebe `alunoId`, `planoId`, `valor`, `dataPagamento` e `formaPagamento`. Ele cria a matrícula se o aluno ainda não tiver uma ativa; se o plano escolhido for diferente ou a matrícula atual estiver vencida, atualiza o vínculo para o plano escolhido. O pagamento e a matrícula são persistidos na mesma transação.
 
 Os endpoints de `ItemFicha` são representados dentro do recurso de ficha de treino, pois o item depende da ficha e não possui operações REST independentes.
