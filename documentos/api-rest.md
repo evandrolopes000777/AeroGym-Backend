@@ -64,6 +64,8 @@ Exemplo: `GET /api/pessoas?page=0&size=10&sort=nome,asc`. Filtros existentes, co
 | `GET` | `/api/fichas-treino/aluno/{alunoId}/atual` | Administrador ou o próprio aluno | Consulta ficha mais recente ativa |
 | `GET` | `/api/fichas-treino/{id}` | Administrador ou o próprio aluno | Consulta ficha e itens |
 | `POST`, `PUT`, `DELETE` | `/api/fichas-treino`, `/api/fichas-treino/{id}` | Administrador | Cria, atualiza ou desativa ficha |
+| `GET` | `/api/programacoes-semanais/aluno/{alunoId}` | Administrador ou o próprio aluno | Consulta a programação dos sete dias |
+| `PUT` | `/api/programacoes-semanais/aluno/{alunoId}` | Administrador | Cria ou atualiza a programação semanal |
 | `GET` | `/api/controle-acesso/aluno/{alunoId}` | Administrador ou o próprio aluno | Informa se o acesso está liberado e o motivo |
 
 IDs de relações são enviados nos DTOs de entrada. Por exemplo, vínculo aluno-plano recebe `alunoId` e `planoId`; ficha recebe `alunoId` e itens com `exercicioId`. A API resolve esses IDs para as entidades correspondentes antes de salvar.
@@ -134,3 +136,30 @@ O controle de acesso também bloqueia pessoas inativas ou inexistentes, planos v
 O endpoint `POST /api/pagamentos/com-plano` recebe `alunoId`, `planoId`, `valor`, `dataPagamento` e `formaPagamento`. Ele cria a matrícula se o aluno ainda não tiver uma ativa; se o plano escolhido for diferente ou a matrícula atual estiver vencida, atualiza o vínculo para o plano escolhido. O pagamento e a matrícula são persistidos na mesma transação.
 
 Os endpoints de `ItemFicha` são representados dentro do recurso de ficha de treino, pois o item depende da ficha e não possui operações REST independentes.
+
+### Programação semanal
+
+O `PUT /api/programacoes-semanais/aluno/{alunoId}` recebe os sete dias. Em cada dia, `treino: null` representa descanso; um objeto `treino` contém a descrição e os exercícios daquele dia. Se `fichaTreinoId` for enviado, a ficha atual é atualizada; se for omitido ou nulo, uma ficha é criada. Fichas antes vinculadas à programação e removidas de todos os dias são desativadas. A atualização das fichas e da programação ocorre na mesma transação. A consulta retorna os sete dias e, quando existir uma programação salva, os detalhes das fichas e exercícios selecionados.
+
+```json
+{
+  "dias": [
+    {
+      "diaSemana": "SEGUNDA",
+      "treino": {
+        "fichaTreinoId": 12,
+        "descricao": "Treino de Segunda-feira",
+        "itens": [
+          { "exercicioId": 4, "series": 3, "repeticoes": 12, "carga": 20 }
+        ]
+      }
+    },
+    { "diaSemana": "TERCA", "treino": null },
+    { "diaSemana": "QUARTA", "treino": null },
+    { "diaSemana": "QUINTA", "treino": null },
+    { "diaSemana": "SEXTA", "treino": null },
+    { "diaSemana": "SABADO", "treino": null },
+    { "diaSemana": "DOMINGO", "treino": null }
+  ]
+}
+```

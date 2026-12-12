@@ -19,6 +19,7 @@ A API segue uma organização em camadas: controllers recebem as requisições H
 | `GET`, `POST`, `PUT`, `DELETE` | `/api/pagamentos` | Gerencia pagamentos |
 | `GET`, `POST`, `PUT`, `DELETE` | `/api/exercicios` | Gerencia exercícios |
 | `GET`, `POST`, `PUT`, `DELETE` | `/api/fichas-treino` | Gerencia fichas e seus itens |
+| `GET`, `PUT` | `/api/programacoes-semanais/aluno/{alunoId}` | Consulta e monta a semana de treinos do aluno |
 | `GET` | `/api/controle-acesso/aluno/{alunoId}` | Consulta a situação de acesso do aluno |
 
 As rotas usam tokens Bearer; operações administrativas exigem perfil administrador e consultas pessoais são limitadas ao próprio aluno. As senhas são armazenadas com BCrypt. As sessões são persistidas no PostgreSQL sem expiração automática e são revogadas no logout, na desativação ou na atualização da conta.
