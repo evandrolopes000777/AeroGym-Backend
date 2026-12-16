@@ -12,6 +12,7 @@ import br.com.ifba.academia.fichatreino.service.FichaTreinoIService;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.academia.infrastructure.pagination.PaginacaoUtil;
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
+import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
@@ -118,7 +119,7 @@ public class FichaTreinoRestController {
         exigirRequisicao(requisicao);
         FichaTreino ficha = objectMapperUtil.map(requisicao, FichaTreino.class);
         ficha.setId(id);
-        ficha.setItens(construirItens(requisicao.getItens()));
+        ficha.setItens(construirItens(requisicao.getItens(), true));
         return objectMapperUtil.map(fichaTreinoService.update(ficha), FichaTreinoGetResponseDto.class);
     }
 
@@ -130,7 +131,7 @@ public class FichaTreinoRestController {
         return ResponseEntity.noContent().build();
     }
 
-    private List<ItemFicha> construirItens(List<ItemFichaRequestDto> requisicoes) {
+    private List<ItemFicha> construirItens(List<ItemFichaRequestDto> requisicoes, boolean permitirHistoricos) {
         List<ItemFicha> itens = new ArrayList<>();
         if (requisicoes == null) {
             return itens;
@@ -138,8 +139,23 @@ public class FichaTreinoRestController {
         for (ItemFichaRequestDto requisicao : requisicoes) {
             exigirRequisicao(requisicao);
             ItemFicha item = objectMapperUtil.map(requisicao, ItemFicha.class);
-            Exercicio exercicio = exercicioService.findById(requisicao.getExercicioId());
-            item.setExercicio(exercicio);
+            try {
+                Exercicio exercicio = exercicioService.findById(requisicao.getExercicioId());
+                if (Boolean.TRUE.equals(exercicio.getAtivo())) {
+                    item.setExercicio(exercicio);
+                } else if (permitirHistoricos) {
+                    item.definirExercicioHistorico(exercicio.getId(), exercicio.getNome(),
+                            exercicio.getGrupoMuscular());
+                } else {
+                    item.setExercicio(exercicio);
+                }
+            } catch (ResourceNotFoundException falha) {
+                if (!permitirHistoricos) {
+                    throw falha;
+                }
+                item.definirExercicioHistorico(requisicao.getExercicioId(), requisicao.getNomeExercicio(),
+                        requisicao.getGrupoMuscularExercicio());
+            }
             itens.add(item);
         }
         return itens;
@@ -147,7 +163,7 @@ public class FichaTreinoRestController {
 
     private void associarItens(FichaTreino ficha, List<ItemFichaRequestDto> requisicoes) {
         ficha.setItens(new ArrayList<>());
-        construirItens(requisicoes).forEach(ficha::adicionarItem);
+        construirItens(requisicoes, false).forEach(ficha::adicionarItem);
     }
 
     private void exigirRequisicao(Object requisicao) {

@@ -9,6 +9,7 @@ import br.com.ifba.academia.fichatreino.entity.ItemFicha;
 import br.com.ifba.academia.fichatreino.service.FichaTreinoIService;
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
+import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
@@ -180,28 +181,55 @@ public class ProgramacaoSemanalService implements ProgramacaoSemanalIService {
             ficha.setDataCriacao(LocalDate.now());
         }
         ficha.setDescricao(requisicao.getDescricao().trim());
-        List<ItemFicha> itens = construirItens(requisicao.getItens());
+        List<ItemFicha> itens = construirItens(requisicao.getItens(), atualizar ? fichaExistente : null);
         ficha.setItens(itens);
         itens.forEach(item -> item.setFichaTreino(ficha));
         return atualizar ? fichaTreinoService.update(ficha) : fichaTreinoService.save(ficha);
     }
 
-    private List<ItemFicha> construirItens(List<ItemFichaRequestDto> requisicoes) {
+    private List<ItemFicha> construirItens(List<ItemFichaRequestDto> requisicoes, FichaTreino fichaExistente) {
         List<ItemFicha> itens = new ArrayList<>();
         if (requisicoes == null) return itens;
         for (ItemFichaRequestDto requisicao : requisicoes) {
             if (requisicao == null || requisicao.getExercicioId() == null) {
                 throw new BusinessException("Cada item da ficha deve informar um exercício.");
             }
-            Exercicio exercicio = exercicioService.findById(requisicao.getExercicioId());
-            if (!Boolean.TRUE.equals(exercicio.getAtivo())) {
-                throw new ConflictException("Não é possível adicionar um exercício inativo ao treino.");
-            }
             ItemFicha item = objectMapperUtil.map(requisicao, ItemFicha.class);
-            item.setExercicio(exercicio);
+            Exercicio exercicio;
+            try {
+                exercicio = exercicioService.findById(requisicao.getExercicioId());
+            } catch (ResourceNotFoundException falha) {
+                ItemFicha origemHistorica = buscarItemHistorico(fichaExistente, requisicao.getExercicioId());
+                if (origemHistorica == null) {
+                    throw new ConflictException("Não é possível adicionar ao treino um exercício removido do catálogo.");
+                }
+                item.copiarSnapshotHistoricoDe(origemHistorica);
+                itens.add(item);
+                continue;
+            }
+
+            if (Boolean.TRUE.equals(exercicio.getAtivo())) {
+                item.setExercicio(exercicio);
+            } else {
+                ItemFicha origemHistorica = buscarItemHistorico(fichaExistente, requisicao.getExercicioId());
+                if (origemHistorica == null) {
+                    throw new ConflictException("Não é possível adicionar ao treino um exercício inativo.");
+                }
+                item.copiarSnapshotHistoricoDe(origemHistorica);
+            }
             itens.add(item);
         }
         return itens;
+    }
+
+    private ItemFicha buscarItemHistorico(FichaTreino ficha, Long exercicioId) {
+        if (ficha == null || ficha.getItens() == null) {
+            return null;
+        }
+        return ficha.getItens().stream()
+                .filter(item -> Objects.equals(item.getExercicioIdHistorico(), exercicioId))
+                .findFirst()
+                .orElse(null);
     }
 
     private ProgramacaoSemanalGetResponseDto construirResposta(Long alunoId, ProgramacaoSemanal programacao) {

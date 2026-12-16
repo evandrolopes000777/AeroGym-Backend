@@ -2,6 +2,8 @@ package br.com.ifba.academia.exercicio.service;
 
 import br.com.ifba.academia.exercicio.entity.Exercicio;
 import br.com.ifba.academia.exercicio.repository.ExercicioRepository;
+import br.com.ifba.academia.fichatreino.entity.ItemFicha;
+import br.com.ifba.academia.fichatreino.repository.ItemFichaRepository;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
@@ -17,6 +19,9 @@ public class ExercicioService implements ExercicioIService {
 
     @Autowired
     private ExercicioRepository exercicioRepository;
+
+    @Autowired
+    private ItemFichaRepository itemFichaRepository;
 
     @Override
     @Transactional
@@ -70,12 +75,12 @@ public class ExercicioService implements ExercicioIService {
         Exercicio exercicioDb = exercicioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Exercício não encontrado."));
 
-        if (!exercicioDb.getAtivo()) {
-            throw new ConflictException("O exercício já consta como desativado.");
-        }
-
-        exercicioDb.setAtivo(false);
-        exercicioRepository.save(exercicioDb);
+        List<ItemFicha> itensHistoricos = itemFichaRepository.buscarTodosPorExercicioId(id);
+        itensHistoricos.forEach(ItemFicha::desvincularExercicioPreservandoHistorico);
+        itemFichaRepository.saveAll(itensHistoricos);
+        itemFichaRepository.flush();
+        exercicioRepository.delete(exercicioDb);
+        exercicioRepository.flush();
     }
 
     @Override

@@ -44,7 +44,7 @@ Exemplo: `GET /api/pessoas?page=0&size=10&sort=nome,asc`. Filtros existentes, co
 | `GET` | `/api/planos`, `/api/planos/{id}` | Sessão válida | Lista ou consulta plano ativo |
 | `POST`, `PUT`, `DELETE` | `/api/planos`, `/api/planos/{id}` | Administrador | Cria, atualiza ou desativa plano |
 | `GET` | `/api/exercicios`, `/api/exercicios/{id}` | Sessão válida | Lista ou consulta exercício ativo |
-| `POST`, `PUT`, `DELETE` | `/api/exercicios`, `/api/exercicios/{id}` | Administrador | Cria, atualiza ou desativa exercício |
+| `POST`, `PUT`, `DELETE` | `/api/exercicios`, `/api/exercicios/{id}` | Administrador | Cria e atualiza exercício; `DELETE` remove do catálogo e preserva os dados nas fichas existentes |
 | `GET` | `/api/planos-alunos` | Administrador | Lista vínculos ativos |
 | `GET` | `/api/planos-alunos/aluno/{alunoId}` | Administrador ou o próprio aluno | Lista vínculos do aluno |
 | `GET` | `/api/planos-alunos/{id}` | Administrador ou o próprio aluno | Consulta vínculo |
@@ -69,7 +69,7 @@ Exemplo: `GET /api/pessoas?page=0&size=10&sort=nome,asc`. Filtros existentes, co
 | `PUT` | `/api/programacoes-semanais/aluno/{alunoId}` | Administrador | Cria ou atualiza a programação semanal |
 | `GET` | `/api/controle-acesso/aluno/{alunoId}` | Administrador ou o próprio aluno | Informa se o acesso está liberado e o motivo |
 
-IDs de relações são enviados nos DTOs de entrada. Por exemplo, vínculo aluno-plano recebe `alunoId` e `planoId`; ficha recebe `alunoId` e itens com `exercicioId`. A API resolve esses IDs para as entidades correspondentes antes de salvar.
+IDs de relações são enviados nos DTOs de entrada. Por exemplo, vínculo aluno-plano recebe `alunoId` e `planoId`; ficha recebe `alunoId` e itens com `exercicioId`. A API resolve esses IDs para as entidades correspondentes antes de salvar. Ao editar uma ficha com exercícios já removidos do catálogo, os campos opcionais `nomeExercicio` e `grupoMuscularExercicio` mantêm os dados históricos; eles não permitem adicionar exercícios removidos a fichas novas.
 
 Na atualização de matrícula, o backend mantém o vínculo ativo, atualiza plano/data de início e recalcula o vencimento pela duração do plano. Uma matrícula que já tem pagamentos não pode ser transferida para outro aluno ou plano. Para encerrar o vínculo, use `DELETE`. A renovação de um ciclo quitado cria uma nova matrícula ativa e mantém a anterior no histórico.
 

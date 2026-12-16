@@ -2,6 +2,7 @@ package br.com.ifba.academia.fichatreino.service;
 
 import br.com.ifba.academia.fichatreino.entity.FichaTreino;
 import br.com.ifba.academia.fichatreino.entity.ItemFicha;
+import br.com.ifba.academia.exercicio.entity.Exercicio;
 import br.com.ifba.academia.fichatreino.repository.FichaTreinoRepository;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -40,7 +42,7 @@ public class FichaTreinoService implements FichaTreinoIService {
             throw new ConflictException("Não é possível criar ficha para um aluno inativo.");
         }
         validarDescricao(ficha.getDescricao());
-        validarExerciciosAtivos(ficha.getItens());
+        validarExerciciosAtivos(ficha.getItens(), null);
         if (ficha.getDataCriacao() == null) {
             ficha.setDataCriacao(LocalDate.now());
         }
@@ -69,7 +71,7 @@ public class FichaTreinoService implements FichaTreinoIService {
             throw new ConflictException("Não é possível alterar ficha de um aluno inativo.");
         }
         validarDescricao(ficha.getDescricao());
-        validarExerciciosAtivos(ficha.getItens());
+        validarExerciciosAtivos(ficha.getItens(), fichaDb);
 
         fichaDb.setDescricao(ficha.getDescricao());
 
@@ -159,13 +161,29 @@ public class FichaTreinoService implements FichaTreinoIService {
         }
     }
 
-    private void validarExerciciosAtivos(List<ItemFicha> itens) {
+    private void validarExerciciosAtivos(List<ItemFicha> itens, FichaTreino fichaExistente) {
         if (itens == null) return;
-        boolean possuiExercicioInativo = itens.stream()
-                .anyMatch(item -> item == null || item.getExercicio() == null
-                        || !Boolean.TRUE.equals(item.getExercicio().getAtivo()));
-        if (possuiExercicioInativo) {
-            throw new ConflictException("Não é possível adicionar um exercício inativo ao treino.");
+        for (ItemFicha item : itens) {
+            if (item == null) {
+                throw new ConflictException("A ficha contém um exercício inválido.");
+            }
+            Exercicio exercicioAssociado = item.getExercicioAssociado();
+            if (exercicioAssociado != null) {
+                if (!Boolean.TRUE.equals(exercicioAssociado.getAtivo())) {
+                    throw new ConflictException("Não é possível adicionar um exercício inativo ao treino.");
+                }
+                continue;
+            }
+
+            Long exercicioIdHistorico = item.getExercicioIdHistorico();
+            ItemFicha itemHistorico = fichaExistente == null ? null : fichaExistente.getItens().stream()
+                    .filter(existente -> Objects.equals(existente.getExercicioIdHistorico(), exercicioIdHistorico))
+                    .findFirst()
+                    .orElse(null);
+            if (itemHistorico == null || exercicioIdHistorico == null) {
+                throw new ConflictException("Somente exercícios já presentes na ficha podem continuar como histórico.");
+            }
+            item.copiarSnapshotHistoricoDe(itemHistorico);
         }
     }
 }

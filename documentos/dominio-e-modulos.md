@@ -11,7 +11,7 @@
 | `Pagamento` | Matrícula (`PlanoAluno`), valor, data, forma enum e ativo | Registro financeiro ligado a um ciclo; aluno e plano são derivados da matrícula |
 | `Exercicio` | Nome, grupo muscular e ativo | Catálogo de exercícios |
 | `FichaTreino` | Descrição, data, aluno, ativo e itens | Treino associado a um aluno |
-| `ItemFicha` | Ficha, exercício, séries, repetições e carga | Exercício incluído em uma ficha |
+| `ItemFicha` | Ficha, referência opcional ao exercício, snapshot do nome e grupo muscular, séries, repetições e carga | Exercício incluído em uma ficha, mantendo seus dados históricos após remoção do catálogo |
 
 As entidades herdam o ID de `PersistenceEntity`. Os repositórios usam Spring Data JPA; diversas consultas filtram registros ativos.
 
@@ -20,10 +20,10 @@ As entidades herdam o ID de `PersistenceEntity`. Os repositórios usam Spring Da
 - Usuários devem ter e-mail válido e único, senha, perfil válido e uma pessoa previamente cadastrada. E-mails são normalizados para minúsculas antes da validação de unicidade e persistência.
 - Pessoas inativas não podem autenticar, receber uma nova conta ou continuar usando sessões; desativar uma pessoa também desativa sua conta vinculada.
 - Senhas novas são codificadas com BCrypt. Na autenticação, credenciais inválidas ou usuário inativo recebem a mesma mensagem para não revelar qual dado falhou. Senhas antigas sem hash são atualizadas para BCrypt após autenticação bem-sucedida.
-- A remoção de usuários, pessoas, planos, pagamentos, exercícios e fichas é, em geral, lógica: o registro é marcado como inativo em vez de apagado fisicamente.
+- A remoção de usuários, pessoas, planos, pagamentos e fichas é, em geral, lógica: o registro é marcado como inativo em vez de apagado fisicamente. Exercícios são removidos fisicamente do catálogo; itens de fichas guardam um snapshot e deixam a referência ao exercício vazia, preservando os treinos existentes.
 - Um aluno não pode receber outro vínculo de plano ativo enquanto já possuir um ativo; a regra é protegida no service e por índice parcial PostgreSQL. O vencimento é calculado com a duração do plano.
 - Um pagamento precisa estar associado a uma matrícula ativa, ter valor positivo e usar uma forma enum. A data pode ser preenchida com a data atual. Pagamentos parciais permanecem no ciclo corrente; quando um ciclo do mesmo plano já está quitado, a próxima renovação cria outro ciclo e preserva o tempo restante. Ciclo vencido ou troca de plano encerra o vínculo anterior e cria outro.
-- Uma ficha exige aluno e descrição. Itens da ficha se relacionam a exercícios.
+- Uma ficha exige aluno e descrição. Itens novos se relacionam a exercícios ativos; se o exercício for removido do catálogo depois, o item mantém o ID histórico, nome e grupo muscular sem depender da entidade removida.
 - O acesso é liberado somente para aluno ativo, matrícula vigente e total de pagamentos ativos associados àquela matrícula que cubra o valor do plano. A migração inicial remove pagamentos legados; os pagamentos registrados depois dela ficam associados ao ciclo correspondente.
 
 ## Divisão por módulo
