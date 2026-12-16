@@ -13,6 +13,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -164,9 +165,24 @@ public class PlanoAlunoService implements PlanoAlunoIService {
 
     @Override
     @Transactional
+    public List<PlanoAluno> findAllIncluindoInativos() {
+        encerrarMatriculasVencidas(LocalDate.now());
+        return planoAlunoRepository.findAll(Sort.by(
+                Sort.Order.desc("dataInicio"), Sort.Order.desc("id")));
+    }
+
+    @Override
+    @Transactional
     public Page<PlanoAluno> findAll(Pageable pageable) {
         encerrarMatriculasVencidas(LocalDate.now());
         return planoAlunoRepository.findByAtivoTrue(pageable);
+    }
+
+    @Override
+    @Transactional
+    public Page<PlanoAluno> findAllIncluindoInativos(Pageable pageable) {
+        encerrarMatriculasVencidas(LocalDate.now());
+        return planoAlunoRepository.findAll(pageable);
     }
 
     @Override
@@ -237,7 +253,21 @@ public class PlanoAlunoService implements PlanoAlunoIService {
         try {
             return planoAlunoRepository.saveAndFlush(matricula);
         } catch (DataIntegrityViolationException excecao) {
-            throw new ConflictException("Este aluno já possui uma matrícula ativa.");
+            if (violouUnicidadeDeMatriculaAtiva(excecao)) {
+                throw new ConflictException("Este aluno já possui uma matrícula ativa.");
+            }
+            throw excecao;
         }
+    }
+
+    private boolean violouUnicidadeDeMatriculaAtiva(DataIntegrityViolationException excecao) {
+        for (Throwable causa = excecao; causa != null; causa = causa.getCause()) {
+            if (causa instanceof org.hibernate.exception.ConstraintViolationException violacao) {
+                String constraint = violacao.getConstraintName();
+                return "uk_planos_alunos_ativo".equalsIgnoreCase(constraint)
+                        || "uk_planos_alunos_aluno_ativo".equalsIgnoreCase(constraint);
+            }
+        }
+        return false;
     }
 }

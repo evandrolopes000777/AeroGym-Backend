@@ -53,13 +53,19 @@ public class PlanoAlunoRestController {
 
     @GetMapping
     public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros,
+            @RequestParam(defaultValue = "false") boolean incluirInativos,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         if (PaginacaoUtil.foiSolicitada(parametros)) {
-            Page<PlanoAluno> planos = planoAlunoService.findAll(pageable);
+            Page<PlanoAluno> planos = incluirInativos
+                    ? planoAlunoService.findAllIncluindoInativos(pageable)
+                    : planoAlunoService.findAll(pageable);
             return planos.map(plano -> objectMapperUtil.map(plano, PlanoAlunoGetResponseDto.class));
         }
-        return objectMapperUtil.mapAll(planoAlunoService.findAll(), PlanoAlunoGetResponseDto.class);
+        List<PlanoAluno> planos = incluirInativos
+                ? planoAlunoService.findAllIncluindoInativos()
+                : planoAlunoService.findAll();
+        return objectMapperUtil.mapAll(planos, PlanoAlunoGetResponseDto.class);
     }
 
     @GetMapping("/aluno/{alunoId}")

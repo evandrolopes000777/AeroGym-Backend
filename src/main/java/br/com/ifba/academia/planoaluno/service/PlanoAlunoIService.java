@@ -12,7 +12,11 @@ public interface PlanoAlunoIService {
     
     List<PlanoAluno> findAll();
 
+    List<PlanoAluno> findAllIncluindoInativos();
+
     Page<PlanoAluno> findAll(Pageable pageable);
+
+    Page<PlanoAluno> findAllIncluindoInativos(Pageable pageable);
 
     List<PlanoAluno> findByAlunoId(Long alunoId);
     
