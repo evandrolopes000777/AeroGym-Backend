@@ -15,7 +15,9 @@ import br.com.ifba.academia.pagamento.dto.PagamentoGetResponseDto;
 import br.com.ifba.academia.pagamento.entity.Pagamento;
 import br.com.ifba.academia.pessoa.dto.PessoaGetResponseDto;
 import br.com.ifba.academia.pessoa.dto.PessoaPostRequestDto;
+import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
+import br.com.ifba.academia.pessoa.entity.TipoPessoa;
 import br.com.ifba.academia.plano.dto.PlanoGetResponseDto;
 import br.com.ifba.academia.plano.dto.PlanoPostRequestDto;
 import br.com.ifba.academia.plano.entity.Plano;
@@ -23,6 +25,8 @@ import br.com.ifba.academia.planoaluno.dto.PlanoAlunoGetResponseDto;
 import br.com.ifba.academia.planoaluno.entity.PlanoAluno;
 import br.com.ifba.academia.usuario.dto.UsuarioGetResponseDto;
 import br.com.ifba.academia.usuario.entity.Usuario;
+import br.com.ifba.academia.usuario.entity.PerfilUsuario;
+import br.com.ifba.academia.pagamento.entity.FormaPagamento;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -33,19 +37,18 @@ class TesteObjectMapperUtil {
 
     @Test
     void converteTodasAsEntidadesParaDtosDeResposta() {
-        Pessoa pessoa = new Pessoa();
+        Aluno pessoa = new Aluno();
         pessoa.setId(1L);
         pessoa.setNome("Ana");
         pessoa.setCpf("12345678901");
         pessoa.setDataNascimento(LocalDate.of(2000, 1, 1));
         pessoa.setAtivo(true);
-        pessoa.setIsAdministrador(false);
 
         Usuario usuario = new Usuario();
         usuario.setId(2L);
         usuario.setLogin("ana");
         usuario.setSenha("hash-privado");
-        usuario.setPerfil("ALUNO");
+        usuario.setPerfil(PerfilUsuario.ALUNO);
         usuario.setAtivo(true);
         usuario.setPessoa(pessoa);
 
@@ -72,11 +75,10 @@ class TesteObjectMapperUtil {
 
         Pagamento pagamento = new Pagamento();
         pagamento.setId(6L);
-        pagamento.setAluno(pessoa);
-        pagamento.setPlano(plano);
+        pagamento.setPlanoAluno(planoAluno);
         pagamento.setValor(new BigDecimal("99.90"));
         pagamento.setDataPagamento(LocalDate.of(2026, 1, 1));
-        pagamento.setFormaPagamento("PIX");
+        pagamento.setFormaPagamento(FormaPagamento.PIX);
         pagamento.setAtivo(true);
 
         FichaTreino ficha = new FichaTreino();
@@ -95,7 +97,7 @@ class TesteObjectMapperUtil {
 
         PessoaGetResponseDto pessoaDto = objectMapperUtil.map(pessoa, PessoaGetResponseDto.class);
         assertEquals("Ana", pessoaDto.getNome());
-        assertEquals(Boolean.FALSE, pessoaDto.getIsAdministrador());
+        assertEquals(TipoPessoa.ALUNO, pessoaDto.getTipoPessoa());
         UsuarioGetResponseDto usuarioDto = objectMapperUtil.map(usuario, UsuarioGetResponseDto.class);
         assertEquals("ana", usuarioDto.getLogin());
         assertEquals("Ana", usuarioDto.getPessoa().getNome());
@@ -124,7 +126,8 @@ class TesteObjectMapperUtil {
         PessoaPostRequestDto pessoaRequest = new PessoaPostRequestDto();
         pessoaRequest.setNome("Ana");
         pessoaRequest.setCpf("12345678901");
-        Pessoa pessoa = objectMapperUtil.map(pessoaRequest, Pessoa.class);
+        pessoaRequest.setTipoPessoa(TipoPessoa.ALUNO);
+        Aluno pessoa = objectMapperUtil.map(pessoaRequest, Aluno.class);
         assertNull(pessoa.getId());
         assertEquals("Ana", pessoa.getNome());
 

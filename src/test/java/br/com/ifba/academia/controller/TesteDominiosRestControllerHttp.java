@@ -24,11 +24,13 @@ import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.academia.infrastructure.exception.ApiExceptionHandler;
 import br.com.ifba.academia.pagamento.controller.PagamentoRestController;
 import br.com.ifba.academia.pagamento.entity.Pagamento;
+import br.com.ifba.academia.planoaluno.entity.PlanoAluno;
 import br.com.ifba.academia.pagamento.service.PagamentoIService;
 import br.com.ifba.academia.pagamento.service.PagamentoComMatriculaService;
 import br.com.ifba.academia.pessoa.controller.PessoaRestController;
 import br.com.ifba.academia.pessoa.dto.EnderecoCepResponseDto;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
+import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.pessoa.service.ViaCepService;
 import br.com.ifba.academia.plano.controller.PlanoRestController;
@@ -89,17 +91,17 @@ class TesteDominiosRestControllerHttp {
         planos = criarMockMvc(new PlanoRestController(planoService, objectMapperUtil, sessaoService));
         exercicios = criarMockMvc(new ExercicioRestController(exercicioService, objectMapperUtil, sessaoService));
         planosAlunos = criarMockMvc(new PlanoAlunoRestController(
-                planoAlunoService, pessoaService, planoService, usuarioService, objectMapperUtil, sessaoService));
+                planoAlunoService, pessoaService, planoService, objectMapperUtil, sessaoService));
         pagamentos = criarMockMvc(new PagamentoRestController(
                 pagamentoService, pagamentoComMatriculaService, pessoaService, planoService,
-                usuarioService, objectMapperUtil, sessaoService));
+                objectMapperUtil, sessaoService));
         fichas = MockMvcBuilders.standaloneSetup(new FichaTreinoRestController(
-                fichaTreinoService, pessoaService, exercicioService, usuarioService, objectMapperUtil, sessaoService))
+                fichaTreinoService, pessoaService, exercicioService, objectMapperUtil, sessaoService))
                 .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
         controleAcesso = MockMvcBuilders.standaloneSetup(new ControleAcessoRestController(
-                controleAcessoService, usuarioService, sessaoService)).build();
+                controleAcessoService, sessaoService)).build();
     }
 
     private MockMvc criarMockMvc(Object controlador) {
@@ -170,7 +172,7 @@ class TesteDominiosRestControllerHttp {
     void listaPagamentosPaginadosIncluindoEstornados() throws Exception {
         Pagamento estornado = new Pagamento();
         estornado.setId(10L);
-        estornado.setAluno(pessoa(ID_PESSOA));
+        estornado.setPlanoAluno(matricula(ID_PESSOA));
         estornado.setAtivo(false);
         when(pagamentoService.findAllIncluindoInativos(any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(estornado), PageRequest.of(0, 1), 1));
@@ -249,8 +251,7 @@ class TesteDominiosRestControllerHttp {
         prepararAlunoAutenticado();
         Pagamento pagamento = new Pagamento();
         pagamento.setId(10L);
-        pagamento.setAluno(pessoa(ID_PESSOA));
-        pagamento.setPlano(plano());
+        pagamento.setPlanoAluno(matricula(ID_PESSOA));
         pagamento.setAtivo(true);
         when(pagamentoService.findByAlunoId(ID_PESSOA)).thenReturn(List.of(pagamento));
 
@@ -303,7 +304,7 @@ class TesteDominiosRestControllerHttp {
                         .header("Authorization", TOKEN_ADMIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"nome":"Ana","cpf":"12345678901","dataNascimento":"2000-01-01"}
+                                {"nome":"Ana","cpf":"12345678901","dataNascimento":"2000-01-01","tipoPessoa":"ALUNO"}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(ID_PESSOA))
@@ -384,13 +385,24 @@ class TesteDominiosRestControllerHttp {
         when(usuarioService.findById(ID_USUARIO)).thenReturn(usuario);
     }
 
-    private Pessoa pessoa(Long id) {
-        Pessoa pessoa = new Pessoa();
+    private Aluno pessoa(Long id) {
+        Aluno pessoa = new Aluno();
         pessoa.setId(id);
         pessoa.setNome("Ana");
         pessoa.setCpf("12345678901");
         pessoa.setAtivo(true);
         return pessoa;
+    }
+
+    private PlanoAluno matricula(Long alunoId) {
+        PlanoAluno matricula = new PlanoAluno();
+        matricula.setId(15L);
+        matricula.setAluno(pessoa(alunoId));
+        matricula.setPlano(plano());
+        matricula.setDataInicio(java.time.LocalDate.of(2026, 1, 1));
+        matricula.setDataVencimento(java.time.LocalDate.of(2026, 1, 31));
+        matricula.setAtivo(true);
+        return matricula;
     }
 
     private Plano plano() {

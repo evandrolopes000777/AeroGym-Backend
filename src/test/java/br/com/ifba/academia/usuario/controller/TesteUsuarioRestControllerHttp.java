@@ -14,12 +14,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.infrastructure.exception.ApiExceptionHandler;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.academia.usuario.entity.Usuario;
+import br.com.ifba.academia.usuario.entity.PerfilUsuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.usuario.service.CadastroAlunoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
@@ -216,14 +218,14 @@ class TesteUsuarioRestControllerHttp {
         valor.setId(id);
         valor.setLogin(login);
         valor.setSenha("senha-interna");
-        valor.setPerfil("ALUNO");
+        valor.setPerfil(PerfilUsuario.ALUNO);
         valor.setAtivo(true);
         valor.setPessoa(pessoa());
         return valor;
     }
 
     private Pessoa pessoa() {
-        Pessoa valor = new Pessoa();
+        Pessoa valor = new Aluno();
         valor.setId(8L);
         valor.setNome("Ana Souza");
         return valor;
