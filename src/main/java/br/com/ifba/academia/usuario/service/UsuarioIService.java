@@ -14,6 +14,8 @@ public interface UsuarioIService {
     Page<Usuario> findAll(Pageable pageable);
     
     Usuario autenticar(String email, String senha);
+
+    void redefinirSenha(Long usuarioId, String novaSenha);
     
     void delete(Long id);
 

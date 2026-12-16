@@ -12,10 +12,15 @@ import br.com.ifba.academia.usuario.dto.UsuarioAutenticacaoRequestDto;
 import br.com.ifba.academia.usuario.dto.UsuarioAutenticacaoResponseDto;
 import br.com.ifba.academia.usuario.dto.UsuarioPostRequestDto;
 import br.com.ifba.academia.usuario.dto.UsuarioPutRequestDto;
+import br.com.ifba.academia.usuario.dto.SolicitarRecuperacaoSenhaRequestDto;
+import br.com.ifba.academia.usuario.dto.ValidarCodigoRecuperacaoSenhaRequestDto;
+import br.com.ifba.academia.usuario.dto.RedefinirSenhaRequestDto;
+import br.com.ifba.academia.usuario.dto.TokenRecuperacaoSenhaResponseDto;
 import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.usuario.service.CadastroAlunoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
+import br.com.ifba.academia.usuario.service.RecuperacaoSenhaIService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
@@ -45,16 +50,18 @@ public class UsuarioRestController {
     private final SessaoAutenticacaoService sessaoAutenticacaoService;
     private final ObjectMapperUtil objectMapperUtil;
     private final CadastroAlunoService cadastroAlunoService;
+    private final RecuperacaoSenhaIService recuperacaoSenhaService;
 
     @Autowired
     public UsuarioRestController(UsuarioIService usuarioService, PessoaIService pessoaService,
             SessaoAutenticacaoService sessaoAutenticacaoService, ObjectMapperUtil objectMapperUtil,
-            CadastroAlunoService cadastroAlunoService) {
+            CadastroAlunoService cadastroAlunoService, RecuperacaoSenhaIService recuperacaoSenhaService) {
         this.usuarioService = usuarioService;
         this.pessoaService = pessoaService;
         this.sessaoAutenticacaoService = sessaoAutenticacaoService;
         this.objectMapperUtil = objectMapperUtil;
         this.cadastroAlunoService = cadastroAlunoService;
+        this.recuperacaoSenhaService = recuperacaoSenhaService;
     }
 
     @GetMapping
@@ -155,6 +162,26 @@ public class UsuarioRestController {
         Usuario usuario = usuarioService.autenticar(requisicao.getEmail(), requisicao.getSenha());
         UsuarioGetResponseDto resposta = objectMapperUtil.map(usuario, UsuarioGetResponseDto.class);
         return ResponseEntity.ok(new UsuarioAutenticacaoResponseDto(resposta, sessaoAutenticacaoService.criar(usuario)));
+    }
+
+    @PostMapping("/recuperacao-senha/solicitar")
+    public ResponseEntity<Void> solicitarRecuperacaoSenha(
+            @Valid @RequestBody SolicitarRecuperacaoSenhaRequestDto requisicao) {
+        recuperacaoSenhaService.solicitarCodigo(requisicao.getEmail());
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/recuperacao-senha/validar")
+    public TokenRecuperacaoSenhaResponseDto validarCodigoRecuperacaoSenha(
+            @Valid @RequestBody ValidarCodigoRecuperacaoSenhaRequestDto requisicao) {
+        String token = recuperacaoSenhaService.validarCodigo(requisicao.getEmail(), requisicao.getCodigo());
+        return new TokenRecuperacaoSenhaResponseDto(token);
+    }
+
+    @PostMapping("/recuperacao-senha/redefinir")
+    public ResponseEntity<Void> redefinirSenha(@Valid @RequestBody RedefinirSenhaRequestDto requisicao) {
+        recuperacaoSenhaService.redefinirSenha(requisicao.getTokenRedefinicao(), requisicao.getSenha());
+        return ResponseEntity.noContent().build();
     }
 
     private void associarPessoa(Long pessoaId, Usuario usuario) {

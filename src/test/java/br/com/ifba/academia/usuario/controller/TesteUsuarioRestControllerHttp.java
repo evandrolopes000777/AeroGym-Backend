@@ -28,6 +28,7 @@ import br.com.ifba.academia.usuario.entity.PerfilUsuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.usuario.service.CadastroAlunoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
+import br.com.ifba.academia.usuario.service.RecuperacaoSenhaIService;
 import java.util.List;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -48,13 +49,15 @@ class TesteUsuarioRestControllerHttp {
     @Mock private PessoaIService pessoaService;
     @Mock private SessaoAutenticacaoService sessaoAutenticacaoService;
     @Mock private CadastroAlunoService cadastroAlunoService;
+    @Mock private RecuperacaoSenhaIService recuperacaoSenhaService;
     private MockMvc requisicoes;
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
         UsuarioRestController controlador = new UsuarioRestController(
-                usuarioService, pessoaService, sessaoAutenticacaoService, new ObjectMapperUtil(), cadastroAlunoService);
+                usuarioService, pessoaService, sessaoAutenticacaoService, new ObjectMapperUtil(), cadastroAlunoService,
+                recuperacaoSenhaService);
         requisicoes = MockMvcBuilders.standaloneSetup(controlador)
                 .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
                 .setControllerAdvice(new ApiExceptionHandler())

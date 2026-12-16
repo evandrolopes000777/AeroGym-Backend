@@ -11,6 +11,9 @@ A API segue uma organização em camadas: controllers recebem as requisições H
 | Método | Rota | Recurso |
 |---|---|---|
 | `POST` | `/api/usuarios/autenticar` | Autentica um usuário pelo e-mail e inicia uma sessão |
+| `POST` | `/api/usuarios/recuperacao-senha/solicitar` | Envia um código de recuperação ao e-mail cadastrado |
+| `POST` | `/api/usuarios/recuperacao-senha/validar` | Valida o código de recuperação |
+| `POST` | `/api/usuarios/recuperacao-senha/redefinir` | Redefine a senha com o token de uso único |
 | `GET`, `POST`, `PUT`, `DELETE` | `/api/usuarios` | Gerencia usuários e encerramento de sessão |
 | `DELETE` | `/api/usuarios/{id}/aluno` | Desativa conta, pessoa e sessões do aluno em uma transação |
 | `GET`, `POST`, `PUT`, `DELETE` | `/api/pessoas` | Gerencia pessoas |
@@ -23,6 +26,10 @@ A API segue uma organização em camadas: controllers recebem as requisições H
 | `GET` | `/api/controle-acesso/aluno/{alunoId}` | Consulta a situação de acesso do aluno |
 
 As rotas usam tokens Bearer; operações administrativas exigem perfil administrador e consultas pessoais são limitadas ao próprio aluno. As senhas são armazenadas com BCrypt. As sessões são persistidas no PostgreSQL, expiram após 12 horas por padrão e são revogadas no logout, na desativação ou na atualização da conta.
+
+## Envio de e-mail e recuperação de senha
+
+O envio usa Gmail SMTP com STARTTLS. Configure `AEROGYM_SMTP_USERNAME` e `AEROGYM_SMTP_PASSWORD` no ambiente de execução. Para desenvolvimento local, copie `.env.example` para `.env` na pasta do backend e preencha a senha de app; o arquivo é carregado automaticamente e ignorado pelo Git. O código expira em 10 minutos, permite até cinco tentativas e limita novos envios para a mesma conta a um por minuto. A solicitação sempre responde da mesma forma para evitar revelar se um endereço está cadastrado.
 
 ## Tecnologias
 

@@ -22,6 +22,7 @@ import br.com.ifba.academia.usuario.entity.PerfilUsuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.usuario.service.CadastroAlunoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
+import br.com.ifba.academia.usuario.service.RecuperacaoSenhaIService;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,13 +38,15 @@ class TesteUsuarioRestController {
     @Mock private PessoaIService pessoaService;
     @Mock private SessaoAutenticacaoService sessaoAutenticacaoService;
     @Mock private CadastroAlunoService cadastroAlunoService;
+    @Mock private RecuperacaoSenhaIService recuperacaoSenhaService;
     private UsuarioRestController controlador;
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
         controlador = new UsuarioRestController(
-                usuarioService, pessoaService, sessaoAutenticacaoService, new ObjectMapperUtil(), cadastroAlunoService);
+                usuarioService, pessoaService, sessaoAutenticacaoService, new ObjectMapperUtil(), cadastroAlunoService,
+                recuperacaoSenhaService);
     }
 
     @Test

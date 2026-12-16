@@ -20,6 +20,7 @@ As entidades herdam o ID de `PersistenceEntity`. Os repositórios usam Spring Da
 - Usuários devem ter e-mail válido e único, senha, perfil válido e uma pessoa previamente cadastrada. E-mails são normalizados para minúsculas antes da validação de unicidade e persistência.
 - Pessoas inativas não podem autenticar, receber uma nova conta ou continuar usando sessões; desativar uma pessoa também desativa sua conta vinculada.
 - Senhas novas são codificadas com BCrypt. Na autenticação, credenciais inválidas ou usuário inativo recebem a mesma mensagem para não revelar qual dado falhou. Senhas antigas sem hash são atualizadas para BCrypt após autenticação bem-sucedida.
+- A recuperação de senha guarda o hash do código temporário, aplica expiração, intervalo entre envios e limite de tentativas, invalida o código após validá-lo e revoga as sessões quando a nova senha é salva.
 - A remoção de usuários, pessoas, planos, pagamentos e fichas é, em geral, lógica: o registro é marcado como inativo em vez de apagado fisicamente. Exercícios são removidos fisicamente do catálogo; itens de fichas guardam um snapshot e deixam a referência ao exercício vazia, preservando os treinos existentes.
 - Um aluno não pode receber outro vínculo de plano ativo enquanto já possuir um ativo; a regra é protegida no service e por índice parcial PostgreSQL. O vencimento é calculado com a duração do plano.
 - Um pagamento precisa estar associado a uma matrícula ativa, ter valor positivo e usar uma forma enum. A data pode ser preenchida com a data atual. Pagamentos parciais permanecem no ciclo corrente; quando um ciclo do mesmo plano já está quitado, a próxima renovação cria outro ciclo e preserva o tempo restante. Ciclo vencido ou troca de plano encerra o vínculo anterior e cria outro.
@@ -29,7 +30,7 @@ As entidades herdam o ID de `PersistenceEntity`. Os repositórios usam Spring Da
 ## Divisão por módulo
 
 - **`pessoa`:** cadastro, pesquisa, atualização e desativação de pessoas.
-- **`usuario`:** cadastro, autenticação, perfil, sessão e telas de alunos/administradores.
+- **`usuario`:** cadastro, autenticação, recuperação de senha, perfil, sessão e telas de alunos/administradores.
 - **`plano`:** catálogo de planos.
 - **`planoaluno`:** contratação/vínculo entre aluno e plano.
 - **`pagamento`:** registro, atualização e estorno lógico de pagamentos.

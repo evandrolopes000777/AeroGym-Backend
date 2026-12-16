@@ -102,6 +102,24 @@ public class UsuarioService implements UsuarioIService {
     }
 
     @Override
+    @Transactional(noRollbackFor = BusinessException.class)
+    public void redefinirSenha(Long usuarioId, String novaSenha) {
+        if (usuarioId == null) {
+            throw new BusinessException("O usuário da redefinição de senha é obrigatório.");
+        }
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado."));
+        if (!Boolean.TRUE.equals(usuario.getAtivo()) || usuario.getPessoa() == null
+                || !Boolean.TRUE.equals(usuario.getPessoa().getAtivo())) {
+            throw new UnauthorizedException("A conta não está ativa.");
+        }
+        validarSenha(novaSenha);
+        usuario.setSenha(codificadorSenha.encode(novaSenha));
+        usuarioRepository.save(usuario);
+        sessaoAutenticacaoService.revogarTodasDoUsuario(usuario.getId());
+    }
+
+    @Override
     @Transactional
     public void delete(Long id) {
         if (id == null) throw new BusinessException("O ID é obrigatório para desativar um usuário.");

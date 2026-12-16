@@ -17,6 +17,9 @@ Exemplo: `GET /api/pessoas?page=0&size=10&sort=nome,asc`. Filtros existentes, co
 | Método | Rota | Acesso | Resultado esperado |
 |---|---|---|---|
 | `POST` | `/api/usuarios/autenticar` | Público | 200 com usuário e token |
+| `POST` | `/api/usuarios/recuperacao-senha/solicitar` | Público | 202; resposta neutra com ou sem conta cadastrada |
+| `POST` | `/api/usuarios/recuperacao-senha/validar` | Público | 200 com token temporário de redefinição após validar o código |
+| `POST` | `/api/usuarios/recuperacao-senha/redefinir` | Público | 204 após redefinir a senha e revogar as sessões anteriores |
 | `GET` | `/api/usuarios` | Administrador | 200 com lista de usuários ativos |
 | `GET` | `/api/usuarios/{id}` | Administrador | 200 com usuário; 404 se ausente |
 | `POST` | `/api/usuarios` | Administrador | 201, cabeçalho `Location` e usuário criado |
@@ -25,6 +28,8 @@ Exemplo: `GET /api/pessoas?page=0&size=10&sort=nome,asc`. Filtros existentes, co
 | `DELETE` | `/api/usuarios/{id}` | Administrador | 204 após desativação lógica; para aluno, desativa também a pessoa associada |
 | `DELETE` | `/api/usuarios/{id}/aluno` | Administrador | Desativa conta e pessoa do aluno na mesma transação e revoga suas sessões |
 | `DELETE` | `/api/usuarios/sessao` | Token da sessão | 204 após revogação |
+
+A recuperação usa um código de seis dígitos enviado por e-mail. O código expira em dez minutos, permite até cinco tentativas e é invalidado após a validação; o token de redefinição também é temporário e só pode ser usado uma vez. Novos envios para a mesma conta têm intervalo mínimo de um minuto.
 
 ### Pessoas
 
