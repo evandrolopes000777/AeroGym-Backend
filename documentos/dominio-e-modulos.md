@@ -5,7 +5,7 @@
 | Entidade | Dados e relações observados | Finalidade |
 |---|---|---|
 | `Pessoa` | Nome, CPF, telefone, nascimento e ativo; classe abstrata com subtipos `Aluno` e `Administrador` | Identidade civil associada a um usuário e às operações de academia |
-| `Usuario` | Login, senha, perfil enum, ativo e relação um para um com `Pessoa` | Credenciais; `ADMIN` deve apontar para `Administrador` e `ALUNO` para `Aluno` |
+| `Usuario` | E-mail, senha, perfil enum, ativo e relação um para um com `Pessoa` | Credenciais; `ADMIN` deve apontar para `Administrador` e `ALUNO` para `Aluno` |
 | `Plano` | Nome, duração em dias, valor e ativo | Catálogo de planos da academia |
 | `PlanoAluno` | Aluno, plano, início, vencimento e ativo | Vínculo de plano de um aluno; a data de vencimento é calculada a partir da duração |
 | `Pagamento` | Matrícula (`PlanoAluno`), valor, data, forma enum e ativo | Registro financeiro ligado a um ciclo; aluno e plano são derivados da matrícula |
@@ -17,9 +17,9 @@ As entidades herdam o ID de `PersistenceEntity`. Os repositórios usam Spring Da
 
 ## Regras de domínio
 
-- Usuários devem ter login, senha, perfil válido e uma pessoa previamente cadastrada. Logins repetidos são recusados.
+- Usuários devem ter e-mail válido e único, senha, perfil válido e uma pessoa previamente cadastrada. E-mails são normalizados para minúsculas antes da validação de unicidade e persistência.
 - Pessoas inativas não podem autenticar, receber uma nova conta ou continuar usando sessões; desativar uma pessoa também desativa sua conta vinculada.
-- Senhas novas são codificadas com BCrypt. No login, credenciais inválidas ou usuário inativo recebem a mesma mensagem para não revelar qual dado falhou. Senhas antigas sem hash são atualizadas para BCrypt após autenticação bem-sucedida.
+- Senhas novas são codificadas com BCrypt. Na autenticação, credenciais inválidas ou usuário inativo recebem a mesma mensagem para não revelar qual dado falhou. Senhas antigas sem hash são atualizadas para BCrypt após autenticação bem-sucedida.
 - A remoção de usuários, pessoas, planos, pagamentos, exercícios e fichas é, em geral, lógica: o registro é marcado como inativo em vez de apagado fisicamente.
 - Um aluno não pode receber outro vínculo de plano ativo enquanto já possuir um ativo; a regra é protegida no service e por índice parcial PostgreSQL. O vencimento é calculado com a duração do plano.
 - Um pagamento precisa estar associado a uma matrícula ativa, ter valor positivo e usar uma forma enum. A data pode ser preenchida com a data atual. Pagamentos parciais permanecem no ciclo corrente; quando um ciclo do mesmo plano já está quitado, a próxima renovação cria outro ciclo e preserva o tempo restante. Ciclo vencido ou troca de plano encerra o vínculo anterior e cria outro.
@@ -46,7 +46,7 @@ O DTO completo `PessoaGetResponseDto`, usado em `/api/pessoas`, inclui CPF e `ti
 | Entidade | Requests | Responses |
 |---|---|---|
 | `Pessoa` | `PessoaPostRequestDto`, `PessoaPutRequestDto` | `PessoaGetResponseDto`, `PessoaResumoResponseDto` |
-| `Usuario` | `UsuarioPostRequestDto`, `UsuarioPutRequestDto`, `UsuarioLoginRequestDto` | `UsuarioGetResponseDto`, `UsuarioLoginResponseDto` |
+| `Usuario` | `UsuarioPostRequestDto`, `UsuarioPutRequestDto`, `UsuarioAutenticacaoRequestDto` | `UsuarioGetResponseDto`, `UsuarioAutenticacaoResponseDto` |
 | `Plano` | `PlanoPostRequestDto`, `PlanoPutRequestDto` | `PlanoGetResponseDto`, `PlanoResumoResponseDto` |
 | `PlanoAluno` | `PlanoAlunoPostRequestDto`, `PlanoAlunoPutRequestDto` | `PlanoAlunoGetResponseDto` |
 | `Pagamento` | `PagamentoPostRequestDto` (matrícula existente ou fluxo aluno/plano), `PagamentoPutRequestDto` | `PagamentoGetResponseDto` |

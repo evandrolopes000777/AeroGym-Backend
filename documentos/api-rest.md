@@ -4,7 +4,7 @@
 
 O endereço local padrão é `http://localhost:8080`. Os contratos HTTP usam DTOs, sem expor diretamente entidades JPA.
 
-`POST /api/usuarios/login` não exige token. A resposta contém os dados públicos do usuário e um token. As demais rotas exigem `Authorization: Bearer <token>`. Ações de escrita e consultas administrativas exigem perfil `ADMIN`; alunos podem consultar os próprios planos, pagamentos, fichas e situação de acesso. Os tokens são armazenados como hash no PostgreSQL, não expiram por tempo e são revogados no logout ou quando a conta é alterada/desativada. Se a conta estiver inativa, o token também é recusado.
+`POST /api/usuarios/autenticar` recebe e-mail e senha e não exige token. A resposta contém os dados públicos do usuário e um token. As demais rotas exigem `Authorization: Bearer <token>`. Ações de escrita e consultas administrativas exigem perfil `ADMIN`; alunos podem consultar os próprios planos, pagamentos, fichas e situação de acesso. Os tokens são armazenados como hash no PostgreSQL e expiram após 12 horas por padrão; o prazo pode ser alterado com `AEROGYM_SESSION_TTL`. Também são revogados no logout ou quando a conta é alterada/desativada. Se a conta estiver inativa ou a sessão expirada, o token é recusado.
 
 ## Paginação
 
@@ -16,7 +16,7 @@ Exemplo: `GET /api/pessoas?page=0&size=10&sort=nome,asc`. Filtros existentes, co
 
 | Método | Rota | Acesso | Resultado esperado |
 |---|---|---|---|
-| `POST` | `/api/usuarios/login` | Público | 200 com usuário e token |
+| `POST` | `/api/usuarios/autenticar` | Público | 200 com usuário e token |
 | `GET` | `/api/usuarios` | Administrador | 200 com lista de usuários ativos |
 | `GET` | `/api/usuarios/{id}` | Administrador | 200 com usuário; 404 se ausente |
 | `POST` | `/api/usuarios` | Administrador | 201, cabeçalho `Location` e usuário criado |
@@ -77,11 +77,13 @@ A consulta `/api/pessoas/cep/{cep}` aceita oito dígitos, com ou sem hífen, e r
 
 ## Corpos de requisição
 
-Login:
+Os campos `email` em cadastro, atualização e autenticação devem conter um endereço válido. O backend remove espaços externos e converte o valor para minúsculas antes de verificar unicidade e persistir.
+
+Autenticação:
 
 ```json
 {
-  "login": "admin@exemplo.com",
+  "email": "admin@exemplo.com",
   "senha": "senha-configurada"
 }
 ```
@@ -90,7 +92,7 @@ Criação:
 
 ```json
 {
-  "login": "aluno@exemplo.com",
+  "email": "aluno@exemplo.com",
   "senha": "senha-forte",
   "perfil": "ALUNO",
   "pessoaId": 8
@@ -105,7 +107,7 @@ Cadastro integrado de aluno:
   "cpf": "12345678901",
   "telefone": "71999999999",
   "dataNascimento": "2000-01-01",
-  "login": "ana.silva",
+  "email": "ana.silva@exemplo.com",
   "senha": "senha-forte"
 }
 ```
@@ -114,7 +116,7 @@ O ID do usuário não é aceito no cadastro porque é gerado pelo banco. `pessoa
 
 ## Respostas e segurança
 
-As respostas de usuário incluem `id`, `login`, `perfil`, `ativo` e um resumo da pessoa (`id` e `nome`). Não incluem senha nem hash. O login responde com um objeto `usuario` e o campo `token`.
+As respostas de usuário incluem `id`, `email`, `perfil`, `ativo` e um resumo da pessoa (`id` e `nome`). Não incluem senha nem hash. A autenticação responde com um objeto `usuario` e o campo `token`.
 
 ## Erros HTTP
 
@@ -126,7 +128,7 @@ As respostas de usuário incluem `id`, `login`, `perfil`, `ativo` e um resumo da
 | 401 | Credenciais ausentes/inválidas ou sessão inválida/revogada |
 | 403 | Token válido sem perfil de administrador |
 | 404 | Usuário ou pessoa referenciada não encontrada |
-| 409 | Login ou CPF duplicado |
+| 409 | E-mail ou CPF duplicado |
 | 502 | Serviço externo indisponível ou resposta inválida |
 | 500 | Erro inesperado não classificado |
 

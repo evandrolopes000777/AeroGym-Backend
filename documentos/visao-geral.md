@@ -17,7 +17,7 @@ O objetivo central é garantir que os dados cadastrais, financeiros e de treino 
 
 ## O que está disponível hoje
 
-- **Gestão de cadastros e acessos:** cadastro de alunos e administradores com perfis de permissão distintos e login protegido por senha.
+- **Gestão de cadastros e acessos:** cadastro de alunos e administradores com perfis de permissão distintos e acesso autenticado por e-mail e senha.
 - **Controle de planos e matrículas:** criação de modalidades de planos (com valores e prazos de duração) e vínculo de cada aluno ao seu plano ativo.
 - **Registro financeiro e liberação de acesso:** lançamento de pagamentos vinculados às matrículas e validação automática para saber se o aluno está apto a treinar.
 - **Treinos e programação semanal:** catálogo de exercícios, montagem de fichas personalizadas (com séries, repetições e cargas) e organização dos treinos por dia da semana.
