@@ -14,7 +14,7 @@ import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.infrastructure.exception.UnauthorizedException;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
-import br.com.ifba.academia.usuario.dto.UsuarioLoginRequestDto;
+import br.com.ifba.academia.usuario.dto.UsuarioAutenticacaoRequestDto;
 import br.com.ifba.academia.usuario.dto.UsuarioPostRequestDto;
 import br.com.ifba.academia.usuario.dto.UsuarioPutRequestDto;
 import br.com.ifba.academia.usuario.entity.Usuario;
@@ -48,12 +48,12 @@ class TesteUsuarioRestController {
 
     @Test
     void listaUsuariosAtivos() {
-        when(usuarioService.findAll()).thenReturn(List.of(usuario(1L, "ana", "ALUNO")));
+        when(usuarioService.findAll()).thenReturn(List.of(usuario(1L, "ana@example.com", "ALUNO")));
         @SuppressWarnings("unchecked")
         List<br.com.ifba.academia.usuario.dto.UsuarioGetResponseDto> resposta = (List<br.com.ifba.academia.usuario.dto.UsuarioGetResponseDto>) controlador
                 .findAll(PageRequest.of(0, 20), Map.of(), "Bearer token");
         assertEquals(1, resposta.size());
-        assertEquals("ana", resposta.get(0).login());
+        assertEquals("ana@example.com", resposta.get(0).email());
         verify(sessaoAutenticacaoService).exigirAdministrador("Bearer token");
     }
 
@@ -70,7 +70,7 @@ class TesteUsuarioRestController {
 
     @Test
     void buscaUsuarioPorId() {
-        when(usuarioService.findById(1L)).thenReturn(usuario(1L, "admin", "ADMIN"));
+        when(usuarioService.findById(1L)).thenReturn(usuario(1L, "admin@example.com", "ADMIN"));
         assertEquals(1L, controlador.findById(1L, "Bearer token").id());
     }
 
@@ -83,7 +83,7 @@ class TesteUsuarioRestController {
             return valor;
         });
         UsuarioPostRequestDto requisicao = new UsuarioPostRequestDto();
-        requisicao.setLogin("aluno");
+        requisicao.setEmail("aluno@example.com");
         requisicao.setSenha("senha");
         requisicao.setPerfil(PerfilUsuario.ALUNO);
         requisicao.setPessoaId(8L);
@@ -100,7 +100,7 @@ class TesteUsuarioRestController {
         ResponseStatusException erro = assertThrows(ResponseStatusException.class,
                 () -> {
                     UsuarioPostRequestDto requisicao = new UsuarioPostRequestDto();
-                    requisicao.setLogin("aluno");
+                    requisicao.setEmail("aluno@example.com");
                     requisicao.setSenha("senha");
                     requisicao.setPerfil(PerfilUsuario.ALUNO);
                     controlador.save(requisicao, "Bearer token");
@@ -116,11 +116,11 @@ class TesteUsuarioRestController {
         when(pessoaService.findById(8L)).thenReturn(pessoa());
         when(usuarioService.update(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
         UsuarioPutRequestDto requisicao = new UsuarioPutRequestDto();
-        requisicao.setLogin("novo");
+        requisicao.setEmail("novo@example.com");
         requisicao.setPerfil(PerfilUsuario.ALUNO);
         requisicao.setPessoaId(8L);
         var resposta = controlador.update(12L, requisicao, "Bearer token");
-        assertEquals("novo", resposta.login());
+        assertEquals("novo@example.com", resposta.email());
         verify(usuarioService).update(atual);
     }
 
@@ -141,11 +141,11 @@ class TesteUsuarioRestController {
 
     @Test
     void autenticaESemIncluirSenhaNaResposta() {
-        Usuario administrador = usuario(1L, "admin", "ADMIN");
-        when(usuarioService.autenticar("admin", "senha")).thenReturn(administrador);
+        Usuario administrador = usuario(1L, "admin@aerogym.com", "ADMIN");
+        when(usuarioService.autenticar("admin@aerogym.com", "senha")).thenReturn(administrador);
         when(sessaoAutenticacaoService.criar(administrador)).thenReturn("token");
-        UsuarioLoginRequestDto requisicao = new UsuarioLoginRequestDto();
-        requisicao.setLogin("admin");
+        UsuarioAutenticacaoRequestDto requisicao = new UsuarioAutenticacaoRequestDto();
+        requisicao.setEmail("admin@aerogym.com");
         requisicao.setSenha("senha");
         var resposta = controlador.autenticar(requisicao);
         assertEquals(HttpStatus.OK, resposta.getStatusCode());
@@ -155,10 +155,10 @@ class TesteUsuarioRestController {
     }
 
     @Test
-    void rejeitaLoginSemCamposObrigatorios() {
+    void rejeitaAutenticacaoSemCamposObrigatorios() {
         ResponseStatusException erro = assertThrows(ResponseStatusException.class,
                 () -> {
-                    UsuarioLoginRequestDto requisicao = new UsuarioLoginRequestDto();
+                    UsuarioAutenticacaoRequestDto requisicao = new UsuarioAutenticacaoRequestDto();
                     requisicao.setSenha("senha");
                     controlador.autenticar(requisicao);
                 });
@@ -168,24 +168,24 @@ class TesteUsuarioRestController {
 
     @Test
     void credenciaisInvalidasRetornamNaoAutorizado() {
-        when(usuarioService.autenticar("admin", "incorreta"))
-                .thenThrow(new UnauthorizedException("Login ou senha inválidos."));
+        when(usuarioService.autenticar("admin@aerogym.com", "incorreta"))
+                .thenThrow(new UnauthorizedException("E-mail ou senha inválidos."));
 
         UnauthorizedException erro = assertThrows(UnauthorizedException.class,
                 () -> {
-                    UsuarioLoginRequestDto requisicao = new UsuarioLoginRequestDto();
-                    requisicao.setLogin("admin");
+                    UsuarioAutenticacaoRequestDto requisicao = new UsuarioAutenticacaoRequestDto();
+                    requisicao.setEmail("admin@aerogym.com");
                     requisicao.setSenha("incorreta");
                     controlador.autenticar(requisicao);
                 });
 
-        assertEquals("Login ou senha inválidos.", erro.getMessage());
+        assertEquals("E-mail ou senha inválidos.", erro.getMessage());
     }
 
-    private Usuario usuario(Long id, String login, String perfil) {
+    private Usuario usuario(Long id, String email, String perfil) {
         Usuario valor = new Usuario();
         valor.setId(id);
-        valor.setLogin(login);
+        valor.setEmail(email);
         valor.setSenha("senha-interna");
         valor.setPerfil(PerfilUsuario.valueOf(perfil));
         valor.setAtivo(true);

@@ -46,7 +46,7 @@ class TesteObjectMapperUtil {
 
         Usuario usuario = new Usuario();
         usuario.setId(2L);
-        usuario.setLogin("ana");
+        usuario.setEmail("ana@example.com");
         usuario.setSenha("hash-privado");
         usuario.setPerfil(PerfilUsuario.ALUNO);
         usuario.setAtivo(true);
@@ -99,7 +99,7 @@ class TesteObjectMapperUtil {
         assertEquals("Ana", pessoaDto.getNome());
         assertEquals(TipoPessoa.ALUNO, pessoaDto.getTipoPessoa());
         UsuarioGetResponseDto usuarioDto = objectMapperUtil.map(usuario, UsuarioGetResponseDto.class);
-        assertEquals("ana", usuarioDto.getLogin());
+        assertEquals("ana@example.com", usuarioDto.getEmail());
         assertEquals("Ana", usuarioDto.getPessoa().getNome());
         assertEquals("Mensal", objectMapperUtil.map(plano, PlanoGetResponseDto.class).getNome());
         assertEquals("Agachamento", objectMapperUtil.map(exercicio, ExercicioGetResponseDto.class).getNome());

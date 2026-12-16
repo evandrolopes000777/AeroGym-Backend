@@ -6,6 +6,9 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -32,6 +35,7 @@ import org.springframework.data.domain.Pageable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockitoAnnotations;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
@@ -59,11 +63,11 @@ class TesteUsuarioRestControllerHttp {
 
     @Test
     void getListaUsuariosRetorna200() throws Exception {
-        when(usuarioService.findAll()).thenReturn(List.of(usuario(1L, "ana")));
+        when(usuarioService.findAll()).thenReturn(List.of(usuario(1L, "ana@example.com")));
 
         requisicoes.perform(get("/api/usuarios").header("Authorization", "Bearer token"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"login\":\"ana\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"email\":\"ana@example.com\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.containsString("senha"))));
     }
@@ -71,12 +75,12 @@ class TesteUsuarioRestControllerHttp {
     @Test
     void getListaUsuariosPaginadaRetornaContentEMetadados() throws Exception {
         when(usuarioService.findAll(org.mockito.ArgumentMatchers.any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(usuario(1L, "ana")), PageRequest.of(0, 1), 3));
+                .thenReturn(new PageImpl<>(List.of(usuario(1L, "ana@example.com")), PageRequest.of(0, 1), 3));
 
         requisicoes.perform(get("/api/usuarios?page=0&size=1").header("Authorization", "Bearer token"))
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
-                        "$.content[0].login").value("ana"))
+                        "$.content[0].email").value("ana@example.com"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
                         "$.totalElements").value(3))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
@@ -85,12 +89,12 @@ class TesteUsuarioRestControllerHttp {
 
     @Test
     void getPorIdRetorna200() throws Exception {
-        when(usuarioService.findById(1L)).thenReturn(usuario(1L, "ana"));
+        when(usuarioService.findById(1L)).thenReturn(usuario(1L, "ana@example.com"));
 
         requisicoes.perform(get("/api/usuarios/1").header("Authorization", "Bearer token"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("\"id\":1")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"login\":\"ana\"")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"email\":\"ana@example.com\"")));
     }
 
     @Test
@@ -106,11 +110,11 @@ class TesteUsuarioRestControllerHttp {
                         .header("Authorization", "Bearer token")
                         .contentType("application/json")
                         .content("""
-                                {"login":"aluno","senha":"senha","perfil":"ALUNO","pessoaId":8}
+                                {"email":"aluno@example.com","senha":"senha","perfil":"ALUNO","pessoaId":8}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/api/usuarios/12"))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"login\":\"aluno\"")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"email\":\"aluno@example.com\"")));
     }
 
     @Test
@@ -119,7 +123,7 @@ class TesteUsuarioRestControllerHttp {
                         .header("Authorization", "Bearer token")
                         .contentType("application/json")
                         .content("""
-                                {"login":"aluno","senha":"senha","perfil":"ALUNO"}
+                                {"email":"aluno@example.com","senha":"senha","perfil":"ALUNO"}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("pessoaId: é obrigatório")));
@@ -134,7 +138,7 @@ class TesteUsuarioRestControllerHttp {
                         .contentType("application/json")
                         .content("{}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("login: é obrigatório")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("email: é obrigatório")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("senha: é obrigatória")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("perfil: é obrigatório")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("pessoaId: é obrigatório")));
@@ -144,9 +148,53 @@ class TesteUsuarioRestControllerHttp {
     }
 
     @Test
+    void postRejeitaEmailInvalido() throws Exception {
+        requisicoes.perform(post("/api/usuarios")
+                        .header("Authorization", "Bearer token")
+                        .contentType("application/json")
+                        .content("""
+                                {"email":"nao-e-email","senha":"senha","perfil":"ALUNO","pessoaId":8}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("email: deve ter um formato válido")));
+
+        verify(usuarioService, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void postAutenticacaoRejeitaEmailInvalido() throws Exception {
+        requisicoes.perform(post("/api/usuarios/autenticar")
+                        .contentType("application/json")
+                        .content("""
+                                {"email":"nao-e-email","senha":"senha"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("email: deve ter um formato válido")));
+
+        verify(usuarioService, never()).autenticar(any(), any());
+    }
+
+    @Test
+    void postAutenticaPorEmailERetornaUsuarioEToken() throws Exception {
+        Usuario autenticado = usuario(1L, "admin@aerogym.com");
+        when(usuarioService.autenticar("admin@aerogym.com", "senha-segura")).thenReturn(autenticado);
+        when(sessaoAutenticacaoService.criar(autenticado)).thenReturn("token-valido");
+
+        requisicoes.perform(post("/api/usuarios/autenticar")
+                        .contentType("application/json")
+                        .content("""
+                                {"email":"admin@aerogym.com","senha":"senha-segura"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
+                        "$.usuario.email").value("admin@aerogym.com"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
+                        "$.token").value("token-valido"));
+    }
+
+    @Test
     void putAtualizaRegistroERetorna200() throws Exception {
         Usuario existente = usuario(12L, "antigo");
-        when(usuarioService.findById(12L)).thenReturn(existente);
         when(pessoaService.findById(8L)).thenReturn(pessoa());
         when(usuarioService.update(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -154,22 +202,27 @@ class TesteUsuarioRestControllerHttp {
                         .header("Authorization", "Bearer token")
                         .contentType("application/json")
                         .content("""
-                                {"login":"novo","perfil":"ALUNO","pessoaId":8}
+                                {"email":"novo@example.com","perfil":"ALUNO","pessoaId":8}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"login\":\"novo\"")));
-        verify(usuarioService).update(existente);
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("\"email\":\"novo@example.com\"")));
+        ArgumentCaptor<Usuario> dados = ArgumentCaptor.forClass(Usuario.class);
+        verify(usuarioService).update(dados.capture());
+        assertNotSame(existente, dados.getValue());
+        assertEquals(12L, dados.getValue().getId());
+        assertNull(dados.getValue().getSenha());
     }
 
     @Test
     void putIdInexistenteRetorna404() throws Exception {
-        when(usuarioService.findById(99L)).thenThrow(new ResourceNotFoundException("Usuario nao encontrado"));
+        when(usuarioService.update(any(Usuario.class)))
+                .thenThrow(new ResourceNotFoundException("Usuario nao encontrado"));
 
         requisicoes.perform(put("/api/usuarios/99")
                         .header("Authorization", "Bearer token")
                         .contentType("application/json")
                         .content("""
-                                {"login":"novo","perfil":"ALUNO"}
+                                {"email":"novo@example.com","perfil":"ALUNO"}
                                 """))
                 .andExpect(status().isNotFound())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Usuario nao encontrado")));
@@ -213,10 +266,10 @@ class TesteUsuarioRestControllerHttp {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Usuario nao encontrado")));
     }
 
-    private Usuario usuario(Long id, String login) {
+    private Usuario usuario(Long id, String email) {
         Usuario valor = new Usuario();
         valor.setId(id);
-        valor.setLogin(login);
+        valor.setEmail(email);
         valor.setSenha("senha-interna");
         valor.setPerfil(PerfilUsuario.ALUNO);
         valor.setAtivo(true);
