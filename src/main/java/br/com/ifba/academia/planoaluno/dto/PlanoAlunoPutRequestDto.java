@@ -17,6 +17,4 @@ public class PlanoAlunoPutRequestDto {
     @NotNull(message = "é obrigatória")
     @PastOrPresent(message = "não pode estar no futuro")
     private LocalDate dataInicio;
-    private LocalDate dataVencimento;
-    private Boolean ativo;
 }

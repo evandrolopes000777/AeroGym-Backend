@@ -7,6 +7,7 @@ import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+import org.hibernate.Hibernate;
 import java.time.LocalDate;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -39,6 +40,6 @@ public abstract class Pessoa extends PersistenceEntity {
 
     @Transient
     public TipoPessoa getTipoPessoa() {
-        return this instanceof Administrador ? TipoPessoa.ADMINISTRADOR : TipoPessoa.ALUNO;
+        return Hibernate.getClass(this) == Administrador.class ? TipoPessoa.ADMINISTRADOR : TipoPessoa.ALUNO;
     }
 }
