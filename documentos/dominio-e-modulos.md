@@ -4,11 +4,11 @@
 
 | Entidade | Dados e relações observados | Finalidade |
 |---|---|---|
-| `Pessoa` | Nome, CPF, telefone, nascimento, ativo e indicador de administrador | Identidade civil associada a um usuário e às operações de academia |
-| `Usuario` | Login, senha, perfil, ativo e relação um para um com `Pessoa` | Credenciais para autenticação; os perfis aceitos pelo serviço são `ADMIN` e `ALUNO` |
+| `Pessoa` | Nome, CPF, telefone, nascimento e ativo; classe abstrata com subtipos `Aluno` e `Administrador` | Identidade civil associada a um usuário e às operações de academia |
+| `Usuario` | Login, senha, perfil enum, ativo e relação um para um com `Pessoa` | Credenciais; `ADMIN` deve apontar para `Administrador` e `ALUNO` para `Aluno` |
 | `Plano` | Nome, duração em dias, valor e ativo | Catálogo de planos da academia |
 | `PlanoAluno` | Aluno, plano, início, vencimento e ativo | Vínculo de plano de um aluno; a data de vencimento é calculada a partir da duração |
-| `Pagamento` | Aluno, plano opcional, valor, data, forma e ativo | Registro financeiro, com cancelamento lógico pelo campo ativo |
+| `Pagamento` | Matrícula (`PlanoAluno`), valor, data, forma enum e ativo | Registro financeiro ligado a um ciclo; aluno e plano são derivados da matrícula |
 | `Exercicio` | Nome, grupo muscular e ativo | Catálogo de exercícios |
 | `FichaTreino` | Descrição, data, aluno, ativo e itens | Treino associado a um aluno |
 | `ItemFicha` | Ficha, exercício, séries, repetições e carga | Exercício incluído em uma ficha |
@@ -21,10 +21,10 @@ As entidades herdam o ID de `PersistenceEntity`. Os repositórios usam Spring Da
 - Pessoas inativas não podem autenticar, receber uma nova conta ou continuar usando sessões; desativar uma pessoa também desativa sua conta vinculada.
 - Senhas novas são codificadas com BCrypt. No login, credenciais inválidas ou usuário inativo recebem a mesma mensagem para não revelar qual dado falhou. Senhas antigas sem hash são atualizadas para BCrypt após autenticação bem-sucedida.
 - A remoção de usuários, pessoas, planos, pagamentos, exercícios e fichas é, em geral, lógica: o registro é marcado como inativo em vez de apagado fisicamente.
-- Um aluno não pode receber outro vínculo de plano ativo enquanto já possuir um ativo. O vencimento é calculado com a duração do plano.
-- Um pagamento deve ter valor positivo e forma de pagamento. A data pode ser preenchida com a data atual.
+- Um aluno não pode receber outro vínculo de plano ativo enquanto já possuir um ativo; a regra é protegida no service e por índice parcial PostgreSQL. O vencimento é calculado com a duração do plano.
+- Um pagamento precisa estar associado a uma matrícula ativa, ter valor positivo e usar uma forma enum. A data pode ser preenchida com a data atual. Pagamentos parciais permanecem no ciclo corrente; quando um ciclo do mesmo plano já está quitado, a próxima renovação cria outro ciclo e preserva o tempo restante. Ciclo vencido ou troca de plano encerra o vínculo anterior e cria outro.
 - Uma ficha exige aluno e descrição. Itens da ficha se relacionam a exercícios.
-- O acesso é liberado somente para pessoa ativa com plano vigente e total de pagamentos ativos no período que cubra o valor desse plano. Pagamentos recentes devem estar associados ao plano; registros antigos sem associação são aceitos para compatibilidade.
+- O acesso é liberado somente para aluno ativo, matrícula vigente e total de pagamentos ativos associados àquela matrícula que cubra o valor do plano. A migração inicial remove pagamentos legados; os pagamentos registrados depois dela ficam associados ao ciclo correspondente.
 
 ## Divisão por módulo
 
@@ -41,7 +41,7 @@ As entidades herdam o ID de `PersistenceEntity`. Os repositórios usam Spring Da
 
 Cada entidade JPA tem DTOs próprios de entrada e saída. Os DTOs de criação não recebem o ID gerado pelo banco; os vínculos com outras entidades são representados por IDs nos requests e por resumos nos responses.
 
-O DTO completo `PessoaGetResponseDto`, usado em `/api/pessoas`, inclui CPF. O DTO resumido `PessoaResumoResponseDto`, usado em relações aninhadas, contém somente ID e nome. A senha só aparece nos requests necessários para cadastro, atualização ou autenticação; nunca faz parte dos DTOs de resposta.
+O DTO completo `PessoaGetResponseDto`, usado em `/api/pessoas`, inclui CPF e `tipoPessoa` (`ALUNO` ou `ADMINISTRADOR`). O DTO resumido `PessoaResumoResponseDto`, usado em relações aninhadas, contém somente ID e nome. A senha só aparece nos requests necessários para cadastro, atualização ou autenticação; nunca faz parte dos DTOs de resposta.
 
 | Entidade | Requests | Responses |
 |---|---|---|
@@ -49,11 +49,11 @@ O DTO completo `PessoaGetResponseDto`, usado em `/api/pessoas`, inclui CPF. O DT
 | `Usuario` | `UsuarioPostRequestDto`, `UsuarioPutRequestDto`, `UsuarioLoginRequestDto` | `UsuarioGetResponseDto`, `UsuarioLoginResponseDto` |
 | `Plano` | `PlanoPostRequestDto`, `PlanoPutRequestDto` | `PlanoGetResponseDto`, `PlanoResumoResponseDto` |
 | `PlanoAluno` | `PlanoAlunoPostRequestDto`, `PlanoAlunoPutRequestDto` | `PlanoAlunoGetResponseDto` |
-| `Pagamento` | `PagamentoPostRequestDto`, `PagamentoPutRequestDto` | `PagamentoGetResponseDto` |
+| `Pagamento` | `PagamentoPostRequestDto` (matrícula existente ou fluxo aluno/plano), `PagamentoPutRequestDto` | `PagamentoGetResponseDto` |
 | `Exercicio` | `ExercicioPostRequestDto`, `ExercicioPutRequestDto` | `ExercicioGetResponseDto`, `ExercicioResumoResponseDto` |
 | `FichaTreino` | `FichaTreinoPostRequestDto`, `FichaTreinoPutRequestDto` | `FichaTreinoGetResponseDto` |
 | `ItemFicha` | `ItemFichaRequestDto` (dentro de uma ficha) | `ItemFichaResponseDto` |
 
-O mapper genérico `ObjectMapperUtil` cobre a conversão das entidades e respostas, inclusive relações aninhadas como aluno/plano em pagamentos e exercícios em fichas. Os controllers REST resolvem IDs de associação para entidades antes da persistência. Os domínios persistidos estão publicados em rotas REST; `ItemFicha` é manipulado como parte de uma ficha, enquanto controle de acesso expõe uma consulta específica.
+O mapper `ObjectMapperUtil` converte entidades e DTOs. Os controllers REST resolvem IDs de associação antes da persistência; pagamentos recebem sua matrícula e devolvem `aluno`, `plano` e `planoAluno`. `ItemFicha` é manipulado dentro de uma ficha; controle de acesso expõe uma consulta específica.
 
 As regras acima vêm dos services existentes. Os testes em `src/test` cobrem controllers HTTP de usuários e domínios, além do mapper; o frontend não possui uma suíte automatizada configurada no `package.json`.

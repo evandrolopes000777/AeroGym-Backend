@@ -2,23 +2,23 @@
 
 ## O que é
 
-AeroGym é um sistema acadêmico de gestão de academia. O backend mantém cadastros e regras relacionadas a pessoas, usuários, planos, pagamentos, exercícios e fichas de treino. Também contém uma regra de verificação de acesso à academia com base no plano ativo e na situação dos pagamentos.
+O **AeroGym** é um sistema de gestão para academias desenvolvido como projeto acadêmico. Ele organiza o dia a dia da operação, reunindo cadastros de alunos e administradores, planos de matrícula, controle de mensalidades, catálogo de exercícios, montagem de fichas de treino e verificação de liberação na catraca conforme a situação financeira e o plano vigente de cada aluno.
 
-
-O frontend React é mantido em outro repositório, conforme indicado no README do backend.
+A interface web (frontend) é desenvolvida separadamente em um repositório próprio e se comunica com este serviço para exibir e gerenciar todas as informações.
 
 ## Público e objetivos
 
-O sistema atende à administração da academia e aos alunos. A modelagem permite manter dados pessoais e credenciais de acesso separados, associar alunos a planos, registrar pagamentos, montar fichas de treino e verificar condições de acesso.
+O sistema foi pensado para atender dois perfis principais:
 
-Na API atual, as operações de listagem, consulta e manutenção de usuários são administrativas. A autenticação retorna um token de sessão temporário para as chamadas protegidas.
+- **Administradores e equipe da academia:** gerenciam cadastros, criam e atualizam planos, registram pagamentos, montam treinos e acompanham a regularidade dos alunos.
+- **Alunos:** acessam suas informações, acompanham seus planos e consultam suas fichas e programações de treino.
+
+O objetivo central é garantir que os dados cadastrais, financeiros e de treino fiquem integrados, assegurando que apenas alunos com matrícula ativa e pagamentos em dia tenham acesso liberado.
 
 ## O que está disponível hoje
 
-- Persistência relacional com PostgreSQL e mapeamento JPA.
-- Cadastro e consulta de usuários pela API REST.
-- Autenticação com senha BCrypt e sessões persistidas no PostgreSQL, sem expiração automática; logout e mudanças de conta revogam os tokens.
-- Módulos de domínio para pessoas, planos, vínculos aluno-plano, pagamentos, exercícios e fichas de treino.
-- Criação do administrador de demonstração quando o banco ainda não possui usuários.
-
-O administrador inicial é criado com credenciais de demonstração quando o banco ainda não possui usuários. A tela de login do frontend exibe essas credenciais; configure valores próprios no ambiente do backend antes de usar dados reais.
+- **Gestão de cadastros e acessos:** cadastro de alunos e administradores com perfis de permissão distintos e login protegido por senha.
+- **Controle de planos e matrículas:** criação de modalidades de planos (com valores e prazos de duração) e vínculo de cada aluno ao seu plano ativo.
+- **Registro financeiro e liberação de acesso:** lançamento de pagamentos vinculados às matrículas e validação automática para saber se o aluno está apto a treinar.
+- **Treinos e programação semanal:** catálogo de exercícios, montagem de fichas personalizadas (com séries, repetições e cargas) e organização dos treinos por dia da semana.
+- **Acesso inicial de demonstração:** ao iniciar com a base vazia, o sistema cria automaticamente um usuário administrador padrão para facilitar os primeiros testes (recomenda-se alterar essas credenciais antes de utilizar dados reais).

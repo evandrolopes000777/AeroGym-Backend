@@ -38,6 +38,10 @@ Consulte a pasta [`documentos`](documentos/README.md) para a visão geral do sis
 
 Para avaliação, o backend cria um administrador de demonstração em um banco sem usuários: login `admin@aerogym.local`, senha `SenhaSuperForte` e CPF `00000000000`. A tela de login React exibe essas credenciais. Como são públicas, use essa conta somente com dados de demonstração; personalize os valores pelas variáveis `BOOTSTRAP_ADMIN_LOGIN`, `BOOTSTRAP_ADMIN_PASSWORD` e `BOOTSTRAP_ADMIN_CPF` antes de usar dados reais.
 
+## Banco PostgreSQL
+
+O backend usa `spring.jpa.hibernate.ddl-auto=update` para criar as tabelas em um banco vazio e aplicar atualizações compatíveis de schema. O banco usado por esta instalação já está na estrutura esperada pela aplicação. Esse recurso do Hibernate não converte automaticamente bancos legados com modelos diferentes.
+
 ## Escopo atual
 
 A API REST publicada neste projeto cobre os domínios de usuários, pessoas, planos, pagamentos, exercícios, fichas de treino, vínculos de plano e controle de acesso. A interface web consome esses recursos diretamente.

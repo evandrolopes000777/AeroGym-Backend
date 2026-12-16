@@ -14,7 +14,7 @@ br.com.ifba.academia
 │   ├── mapper       # conversão entre entidades e DTOs
 │   └── pagination   # detecção de pedidos paginados
 ├── usuario
-│   ├── controller   # adapters internos e controllers REST
+│   ├── controller   # controllers REST
 │   ├── dto          # contratos da API de usuário
 │   ├── entity       # credenciais e perfil
 │   ├── repository   # acesso JPA
@@ -28,14 +28,14 @@ br.com.ifba.academia
 └── controleacesso
 ```
 
-Os controllers REST publicam os contratos usados pelo frontend web. Os adapters anotados com `@Controller` delegam operações aos serviços e não fazem parte da API HTTP. `controleacesso` contém serviço e controller REST, sem entidade própria.
+Os controllers REST publicam os contratos usados pelo frontend web e delegam regras de domínio aos services. `controleacesso` contém serviço e controller REST, sem entidade própria.
 
 ## Responsabilidades das camadas
 
 - **Entity:** representa dados persistidos e relacionamentos JPA. As entidades herdam `PersistenceEntity`, que fornece o identificador `id`.
 - **Repository:** usa interfaces Spring Data JPA para consultas e persistência.
 - **Service:** aplica validações e regras de domínio, chamando repositórios.
-- **Controller:** encaminha operações entre HTTP e serviços. Controllers REST usam DTOs e validam a sessão; adapters anotados com `@Controller` delegam chamadas internas.
+- **Controller:** encaminha operações entre HTTP e serviços. Controllers REST usam DTOs e delegam autenticação/autorização à infraestrutura de sessão.
 - **DTO:** define os dados aceitos e devolvidos pela API, separado das entidades JPA.
 - **Infrastructure:** concentra configurações e recursos transversais como mapper e tratamento global de exceções.
 
@@ -62,7 +62,9 @@ Quando uma exceção chega à camada HTTP, `ApiExceptionHandler` converte-a em u
 
 ## Persistência e relacionamento
 
-`PersistenceEntity` é uma classe `@MappedSuperclass` com ID gerado por JPA. `Usuario` tem relação um para um com `Pessoa`. `PlanoAluno` e `Pagamento` referenciam `Pessoa`; ambos se relacionam com `Plano` conforme a necessidade do domínio. `FichaTreino` pertence a um aluno e agrega itens; cada `ItemFicha` referencia um exercício.
+`PersistenceEntity` é uma classe `@MappedSuperclass` com IDs gerados pela sequence PostgreSQL `aerogym_id_seq` (incremento 1). `Pessoa` é abstrata e usa herança `JOINED` com `Aluno` e `Administrador`; `Usuario.perfil` deve corresponder ao subtipo associado. `PlanoAluno`, `Pagamento`, `FichaTreino` e `ProgramacaoSemanal` referenciam somente `Aluno`. Cada pagamento pertence a uma `PlanoAluno`; aluno e plano da resposta são derivados desse ciclo. Coleções de fichas e programações são `LAZY`, com `EntityGraph` nas consultas que precisam dos filhos.
+
+O backend está configurado com `spring.jpa.hibernate.ddl-auto=update`, que cria as tabelas em um banco vazio e aplica atualizações compatíveis no schema. O banco desta instalação já usa o modelo atual. A atualização automática do Hibernate não transforma dados de um schema legado incompatível.
 
 ## Observação de configuração
 
