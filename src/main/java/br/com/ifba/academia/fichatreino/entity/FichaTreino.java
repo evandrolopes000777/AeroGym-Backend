@@ -1,7 +1,7 @@
 package br.com.ifba.academia.fichatreino.entity;
 
 import br.com.ifba.academia.infrastructure.entity.PersistenceEntity;
-import br.com.ifba.academia.pessoa.entity.Pessoa;
+import br.com.ifba.academia.pessoa.entity.Aluno;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -14,17 +14,17 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import lombok.ToString;
 
 @Entity
 @Table(name = "fichas_treino")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@EqualsAndHashCode(callSuper = false)
 public class FichaTreino extends PersistenceEntity {
 
     @Column(name = "descricao", nullable = false, length = 200)
@@ -38,10 +38,10 @@ public class FichaTreino extends PersistenceEntity {
 
     @ManyToOne
     @JoinColumn(name = "aluno_id", nullable = false)
-    private Pessoa aluno;
+    private Aluno aluno;
 
     @ToString.Exclude
-    @OneToMany(mappedBy = "fichaTreino", cascade = CascadeType.ALL, fetch = FetchType.EAGER, orphanRemoval = true)
+    @OneToMany(mappedBy = "fichaTreino", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     private List<ItemFicha> itens = new ArrayList<>();
 
     public void adicionarItem(ItemFicha item) {

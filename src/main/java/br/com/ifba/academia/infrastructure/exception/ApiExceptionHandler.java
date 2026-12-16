@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.stream.Collectors;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -30,6 +31,13 @@ public class ApiExceptionHandler {
     public ResponseEntity<ErrorResponse> tratarConflito(
             ConflictException exception, HttpServletRequest request) {
         return construirResposta(HttpStatus.CONFLICT, exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> tratarViolacaoDeIntegridade(
+            DataIntegrityViolationException exception, HttpServletRequest request) {
+        return construirResposta(HttpStatus.CONFLICT,
+                "A operação conflita com um registro ou regra de integridade existente.", request);
     }
 
     @ExceptionHandler(UnauthorizedException.class)

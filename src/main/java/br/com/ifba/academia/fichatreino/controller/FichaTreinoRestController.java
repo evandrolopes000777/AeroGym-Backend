@@ -12,11 +12,10 @@ import br.com.ifba.academia.fichatreino.service.FichaTreinoIService;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.academia.infrastructure.pagination.PaginacaoUtil;
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
+import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
-import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
-import br.com.ifba.academia.usuario.service.UsuarioIService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.ArrayList;
@@ -24,8 +23,6 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import java.util.Objects;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,7 +34,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/fichas-treino")
@@ -45,17 +41,15 @@ public class FichaTreinoRestController {
     private final FichaTreinoIService fichaTreinoService;
     private final PessoaIService pessoaService;
     private final ExercicioIService exercicioService;
-    private final UsuarioIService usuarioService;
     private final ObjectMapperUtil objectMapperUtil;
     private final SessaoAutenticacaoService sessaoAutenticacaoService;
 
     public FichaTreinoRestController(FichaTreinoIService fichaTreinoService, PessoaIService pessoaService,
-            ExercicioIService exercicioService, UsuarioIService usuarioService,
+            ExercicioIService exercicioService,
             ObjectMapperUtil objectMapperUtil, SessaoAutenticacaoService sessaoAutenticacaoService) {
         this.fichaTreinoService = fichaTreinoService;
         this.pessoaService = pessoaService;
         this.exercicioService = exercicioService;
-        this.usuarioService = usuarioService;
         this.objectMapperUtil = objectMapperUtil;
         this.sessaoAutenticacaoService = sessaoAutenticacaoService;
     }
@@ -74,14 +68,14 @@ public class FichaTreinoRestController {
     @GetMapping("/aluno/{alunoId}")
     public List<FichaTreinoGetResponseDto> findByAlunoId(@PathVariable Long alunoId,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        exigirAcessoAoAluno(autorizacao, alunoId);
+        sessaoAutenticacaoService.exigirAcessoAoAluno(autorizacao, alunoId);
         return objectMapperUtil.mapAll(fichaTreinoService.findByAlunoId(alunoId), FichaTreinoGetResponseDto.class);
     }
 
     @GetMapping("/aluno/{alunoId}/atual")
     public FichaTreinoGetResponseDto buscarFichaAtual(@PathVariable Long alunoId,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        exigirAcessoAoAluno(autorizacao, alunoId);
+        sessaoAutenticacaoService.exigirAcessoAoAluno(autorizacao, alunoId);
         return objectMapperUtil.map(fichaTreinoService.buscarFichaAtual(alunoId), FichaTreinoGetResponseDto.class);
     }
 
@@ -89,7 +83,7 @@ public class FichaTreinoRestController {
     public FichaTreinoGetResponseDto findById(@PathVariable Long id,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         FichaTreino ficha = fichaTreinoService.findById(id);
-        exigirAcessoAoAluno(autorizacao, ficha.getAluno().getId());
+        sessaoAutenticacaoService.exigirAcessoAoAluno(autorizacao, ficha.getAluno().getId());
         return objectMapperUtil.map(ficha, FichaTreinoGetResponseDto.class);
     }
 
@@ -99,7 +93,11 @@ public class FichaTreinoRestController {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
         exigirRequisicao(requisicao);
         FichaTreino ficha = objectMapperUtil.map(requisicao, FichaTreino.class);
-        ficha.setAluno(pessoaService.findById(requisicao.getAlunoId()));
+        Pessoa pessoa = pessoaService.findById(requisicao.getAlunoId());
+        if (!(pessoa instanceof Aluno aluno)) {
+            throw new BusinessException("A ficha de treino deve pertencer a uma pessoa do tipo aluno.");
+        }
+        ficha.setAluno(aluno);
         associarItens(ficha, requisicao.getItens());
         FichaTreino salva = fichaTreinoService.save(ficha);
         return ResponseEntity.created(URI.create("/api/fichas-treino/" + salva.getId()))
@@ -144,16 +142,6 @@ public class FichaTreinoRestController {
     private void associarItens(FichaTreino ficha, List<ItemFichaRequestDto> requisicoes) {
         ficha.setItens(new ArrayList<>());
         construirItens(requisicoes).forEach(ficha::adicionarItem);
-    }
-
-    private void exigirAcessoAoAluno(String autorizacao, Long alunoId) {
-        if (sessaoAutenticacaoService.ehAdministrador(autorizacao)) {
-            return;
-        }
-        Usuario usuario = usuarioService.findById(sessaoAutenticacaoService.obterUsuarioId(autorizacao));
-        if (usuario.getPessoa() == null || !Objects.equals(usuario.getPessoa().getId(), alunoId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso restrito aos próprios dados.");
-        }
     }
 
     private void exigirRequisicao(Object requisicao) {

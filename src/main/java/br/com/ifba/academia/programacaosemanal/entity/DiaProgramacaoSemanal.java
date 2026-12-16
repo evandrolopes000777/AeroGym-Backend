@@ -11,9 +11,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import lombok.ToString;
 
 @Entity
@@ -21,9 +21,9 @@ import lombok.ToString;
     @UniqueConstraint(name = "uk_programacao_dia_semana",
             columnNames = {"programacao_semanal_id", "dia_semana"})
 })
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
-@EqualsAndHashCode(callSuper = false, exclude = "programacaoSemanal")
 public class DiaProgramacaoSemanal extends PersistenceEntity {
 
     @ToString.Exclude

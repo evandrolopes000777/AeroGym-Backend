@@ -4,6 +4,7 @@ import br.com.ifba.academia.exercicio.entity.Exercicio;
 import br.com.ifba.academia.exercicio.repository.ExercicioRepository;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
+import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
@@ -21,14 +22,12 @@ public class ExercicioService implements ExercicioIService {
     @Transactional
     public Exercicio save(Exercicio exercicio) {
         if (exercicio == null) {
-            throw new IllegalArgumentException("O detalhamento do exercicio nao pode ser nulo");
+            throw new BusinessException("Os dados do exercício são obrigatórios.");
         }
         if (exercicio.getId() != null) {
-            throw new IllegalArgumentException("O ID deve ser nulo para novos cadastros");
+            throw new BusinessException("O ID deve ser nulo para novos cadastros.");
         }
-        if (exercicio.getNome() == null || exercicio.getNome().trim().isEmpty()) {
-            throw new IllegalArgumentException("O nome do exercicio e obrigatorio");
-        }
+        validarNome(exercicio.getNome());
 
         exercicio.setAtivo(true);
         return exercicioRepository.save(exercicio);
@@ -38,10 +37,10 @@ public class ExercicioService implements ExercicioIService {
     @Transactional
     public Exercicio update(Exercicio exercicio) {
         if (exercicio == null) {
-            throw new IllegalArgumentException("Dados ausentes para a atualizacao do exercicio");
+            throw new BusinessException("Os dados do exercício são obrigatórios para atualização.");
         }
         if (exercicio.getId() == null) {
-            throw new IllegalArgumentException("O ID e necessario para atualizar o exercicio");
+            throw new BusinessException("O ID é necessário para atualizar o exercício.");
         }
 
         Exercicio exercicioDb = exercicioRepository.findById(exercicio.getId())
@@ -50,6 +49,7 @@ public class ExercicioService implements ExercicioIService {
         if (!exercicioDb.getAtivo()) {
             throw new ConflictException("Não é permitido alterar um exercício inativo.");
         }
+        validarNome(exercicio.getNome());
         
         // Atualiza apenas os atributos permitidos do catálogo
         exercicioDb.setNome(exercicio.getNome());
@@ -62,7 +62,7 @@ public class ExercicioService implements ExercicioIService {
     @Transactional
     public void delete(Long id) {
         if (id == null) {
-            throw new IllegalArgumentException("Informe o ID do exercicio que deseja remover");
+            throw new BusinessException("Informe o ID do exercício que deseja remover.");
         }
 
         Exercicio exercicioDb = exercicioRepository.findById(id)
@@ -79,7 +79,7 @@ public class ExercicioService implements ExercicioIService {
     @Override
     public Exercicio findById(Long id) {
         if (id == null) {
-            throw new IllegalArgumentException("O ID e obrigatorio na busca");
+            throw new BusinessException("O ID é obrigatório na busca.");
         }
         return exercicioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Nenhum exercício encontrado."));
@@ -93,5 +93,14 @@ public class ExercicioService implements ExercicioIService {
     @Override
     public Page<Exercicio> findAll(Pageable pageable) {
         return exercicioRepository.findByAtivoTrue(pageable);
+    }
+
+    private void validarNome(String nome) {
+        if (nome == null || nome.isBlank()) {
+            throw new BusinessException("O nome do exercício é obrigatório.");
+        }
+        if (nome.trim().length() > 100) {
+            throw new BusinessException("O nome do exercício deve ter no máximo 100 caracteres.");
+        }
     }
 }

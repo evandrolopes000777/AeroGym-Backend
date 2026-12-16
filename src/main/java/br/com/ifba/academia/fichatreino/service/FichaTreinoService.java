@@ -5,6 +5,8 @@ import br.com.ifba.academia.fichatreino.entity.ItemFicha;
 import br.com.ifba.academia.fichatreino.repository.FichaTreinoRepository;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
+import br.com.ifba.academia.infrastructure.exception.BusinessException;
+import br.com.ifba.academia.programacaosemanal.repository.ProgramacaoSemanalRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
@@ -19,21 +21,26 @@ public class FichaTreinoService implements FichaTreinoIService {
     @Autowired
     private FichaTreinoRepository fichaTreinoRepository;
 
+    @Autowired
+    private ProgramacaoSemanalRepository programacaoSemanalRepository;
+
     @Override
     @Transactional
     public FichaTreino save(FichaTreino ficha) {
         if (ficha == null) {
-            throw new IllegalArgumentException("Os dados da ficha de treino estao nulos");
+            throw new BusinessException("Os dados da ficha de treino são obrigatórios.");
         }
         if (ficha.getId() != null) {
-            throw new IllegalArgumentException("O ID deve ser nulo");
+            throw new BusinessException("O ID deve ser nulo para cadastrar uma ficha.");
         }
         if (ficha.getAluno() == null || ficha.getAluno().getId() == null) {
-            throw new IllegalArgumentException("O aluno da ficha e obrigatorio");
+            throw new BusinessException("O aluno da ficha é obrigatório.");
         }
-        if (ficha.getDescricao() == null || ficha.getDescricao().trim().isEmpty()) {
-            throw new IllegalArgumentException("descricao do treino e obrigatoria (Ex: Treino A - Hipertrofia)");
+        if (!Boolean.TRUE.equals(ficha.getAluno().getAtivo())) {
+            throw new ConflictException("Não é possível criar ficha para um aluno inativo.");
         }
+        validarDescricao(ficha.getDescricao());
+        validarExerciciosAtivos(ficha.getItens());
         if (ficha.getDataCriacao() == null) {
             ficha.setDataCriacao(LocalDate.now());
         }
@@ -46,10 +53,10 @@ public class FichaTreinoService implements FichaTreinoIService {
     @Transactional
     public FichaTreino update(FichaTreino ficha) {
         if (ficha == null) {
-            throw new IllegalArgumentException("Nenhum dado informado para a atualizacao da ficha");
+            throw new BusinessException("Os dados da ficha são obrigatórios para atualização.");
         }
         if (ficha.getId() == null) {
-            throw new IllegalArgumentException("O ID da ficha e obrigatorio");
+            throw new BusinessException("O ID da ficha é obrigatório.");
         }
         
         FichaTreino fichaDb = fichaTreinoRepository.findById(ficha.getId())
@@ -58,9 +65,11 @@ public class FichaTreinoService implements FichaTreinoIService {
         if (!fichaDb.getAtivo()) {
             throw new ConflictException("Não é possível alterar uma ficha de treino que já foi cancelada.");
         }
-        if (ficha.getDescricao() == null || ficha.getDescricao().trim().isEmpty()) {
-            throw new IllegalArgumentException("A descricao atualizada nao pode ficar em branco");
+        if (!Boolean.TRUE.equals(fichaDb.getAluno().getAtivo())) {
+            throw new ConflictException("Não é possível alterar ficha de um aluno inativo.");
         }
+        validarDescricao(ficha.getDescricao());
+        validarExerciciosAtivos(ficha.getItens());
 
         fichaDb.setDescricao(ficha.getDescricao());
 
@@ -79,7 +88,7 @@ public class FichaTreinoService implements FichaTreinoIService {
     @Transactional
     public void delete(Long id) {
         if (id == null) {
-            throw new IllegalArgumentException("O ID nao pode estar nulo");
+            throw new BusinessException("O ID da ficha é obrigatório para inativar.");
         }
         
         FichaTreino fichaDb = fichaTreinoRepository.findById(id)
@@ -91,12 +100,19 @@ public class FichaTreinoService implements FichaTreinoIService {
         
         fichaDb.setAtivo(false);
         fichaTreinoRepository.save(fichaDb);
+        programacaoSemanalRepository.findByAlunoId(fichaDb.getAluno().getId()).ifPresent(programacao -> {
+            programacao.getDias().stream()
+                    .filter(dia -> dia.getFichaTreino() != null
+                            && java.util.Objects.equals(dia.getFichaTreino().getId(), fichaDb.getId()))
+                    .forEach(dia -> dia.setFichaTreino(null));
+            programacaoSemanalRepository.save(programacao);
+        });
     }
 
     @Override
     public FichaTreino findById(Long id) {
         if (id == null) {
-            throw new IllegalArgumentException("O ID e obrigatorio");
+            throw new BusinessException("O ID é obrigatório.");
         }
         return fichaTreinoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Ficha de treino inexistente."));
@@ -115,7 +131,7 @@ public class FichaTreinoService implements FichaTreinoIService {
     @Override
     public List<FichaTreino> findByAlunoId(Long alunoId) {
         if (alunoId == null) {
-            throw new IllegalArgumentException("Informe o ID do aluno para visualizar seus treinos");
+            throw new BusinessException("Informe o ID do aluno para visualizar seus treinos.");
         }
         return fichaTreinoRepository.findByAlunoIdAndAtivoTrue(alunoId);
     }
@@ -123,9 +139,28 @@ public class FichaTreinoService implements FichaTreinoIService {
     @Override
     public FichaTreino buscarFichaAtual(Long alunoId) {
         if (alunoId == null) {
-            throw new IllegalArgumentException("Informe o ID do aluno para buscar o treino mais recente");
+            throw new BusinessException("Informe o ID do aluno para buscar o treino mais recente.");
         }
         return fichaTreinoRepository.findTopByAlunoIdAndAtivoTrueOrderByDataCriacaoDesc(alunoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Este aluno não possui ficha de treino ativa."));
+    }
+
+    private void validarDescricao(String descricao) {
+        if (descricao == null || descricao.isBlank()) {
+            throw new BusinessException("A descrição do treino é obrigatória.");
+        }
+        if (descricao.trim().length() > 200) {
+            throw new BusinessException("A descrição do treino deve ter no máximo 200 caracteres.");
+        }
+    }
+
+    private void validarExerciciosAtivos(List<ItemFicha> itens) {
+        if (itens == null) return;
+        boolean possuiExercicioInativo = itens.stream()
+                .anyMatch(item -> item == null || item.getExercicio() == null
+                        || !Boolean.TRUE.equals(item.getExercicio().getAtivo()));
+        if (possuiExercicioInativo) {
+            throw new ConflictException("Não é possível adicionar um exercício inativo ao treino.");
+        }
     }
 }

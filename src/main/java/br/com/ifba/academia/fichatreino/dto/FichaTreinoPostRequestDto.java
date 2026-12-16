@@ -13,7 +13,7 @@ import jakarta.validation.constraints.Size;
 @Data
 public class FichaTreinoPostRequestDto {
     @NotBlank(message = "é obrigatória")
-    @Size(max = 255, message = "deve ter no máximo 255 caracteres")
+    @Size(max = 200, message = "deve ter no máximo 200 caracteres")
     private String descricao;
     @PastOrPresent(message = "não pode estar no futuro")
     private LocalDate dataCriacao;
