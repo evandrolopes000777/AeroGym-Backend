@@ -4,6 +4,7 @@ import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.academia.pagamento.repository.PagamentoRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import br.com.ifba.academia.pessoa.repository.PessoaRepository;
 import br.com.ifba.academia.planoaluno.entity.PlanoAluno;
 import br.com.ifba.academia.planoaluno.repository.PlanoAlunoRepository;
@@ -42,7 +43,7 @@ public class PlanoAlunoService implements PlanoAlunoIService {
         if (!Boolean.TRUE.equals(planoAluno.getPlano().getAtivo())) {
             throw new ConflictException("Não é possível vincular um plano inativo.");
         }
-        if (planoAlunoRepository.findByAlunoIdAndAtivoTrue(alunoId).isPresent()) {
+        if (!planoAlunoRepository.findAllByAlunoIdAndAtivoTrue(alunoId).isEmpty()) {
             throw new ConflictException("Este aluno já possui uma matrícula ativa.");
         }
 
@@ -50,7 +51,7 @@ public class PlanoAlunoService implements PlanoAlunoIService {
         int duracao = obterDuracao(planoAluno);
         planoAluno.setDataVencimento(planoAluno.getDataInicio().plusDays(duracao));
         planoAluno.setAtivo(true);
-        return planoAlunoRepository.save(planoAluno);
+        return salvarComUnicidadeAtiva(planoAluno);
     }
 
     @Override
@@ -89,7 +90,7 @@ public class PlanoAlunoService implements PlanoAlunoIService {
         atual.setPlano(dadosAtualizados.getPlano());
         atual.setDataInicio(dadosAtualizados.getDataInicio());
         atual.setDataVencimento(dadosAtualizados.getDataInicio().plusDays(obterDuracao(dadosAtualizados)));
-        return planoAlunoRepository.save(atual);
+        return salvarComUnicidadeAtiva(atual);
     }
 
     @Override
@@ -120,7 +121,7 @@ public class PlanoAlunoService implements PlanoAlunoIService {
 
         atual.setAtivo(false);
         planoAlunoRepository.saveAndFlush(atual);
-        return planoAlunoRepository.save(novoCiclo);
+        return salvarComUnicidadeAtiva(novoCiclo);
     }
 
     @Override
@@ -178,5 +179,13 @@ public class PlanoAlunoService implements PlanoAlunoIService {
             throw new BusinessException("O plano selecionado possui duração inválida.");
         }
         return duracao;
+    }
+
+    private PlanoAluno salvarComUnicidadeAtiva(PlanoAluno matricula) {
+        try {
+            return planoAlunoRepository.saveAndFlush(matricula);
+        } catch (DataIntegrityViolationException excecao) {
+            throw new ConflictException("Este aluno já possui uma matrícula ativa.");
+        }
     }
 }

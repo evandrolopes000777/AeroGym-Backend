@@ -14,7 +14,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class ControleAcessoService implements ControleAcessoIService {
@@ -39,13 +38,15 @@ public class ControleAcessoService implements ControleAcessoIService {
             return "ACESSO NEGADO: Cadastro do aluno inativo ou inexistente.";
         }
 
-        Optional<PlanoAluno> planoAtivoOpt = planoAlunoRepository.findByAlunoIdAndAtivoTrue(alunoId);
-
-        if (planoAtivoOpt.isEmpty()) {
+        List<PlanoAluno> planosAtivos = planoAlunoRepository.findAllByAlunoIdAndAtivoTrue(alunoId);
+        if (planosAtivos.isEmpty()) {
             return "ACESSO NEGADO: O aluno nao possui nenhum plano ativo vinculado na academia.";
         }
+        if (planosAtivos.size() > 1) {
+            return "ACESSO NEGADO: Foram encontradas matrículas ativas duplicadas; procure um administrador.";
+        }
 
-        PlanoAluno planoAluno = planoAtivoOpt.get();
+        PlanoAluno planoAluno = planosAtivos.get(0);
 
         if (LocalDate.now().isBefore(planoAluno.getDataInicio())) {
             return "ACESSO NEGADO: O plano atual do aluno ainda não começou.";
