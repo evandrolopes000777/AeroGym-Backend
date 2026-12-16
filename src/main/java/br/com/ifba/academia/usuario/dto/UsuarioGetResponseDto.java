@@ -7,13 +7,13 @@ import lombok.Data;
 @Data
 public class UsuarioGetResponseDto {
     private Long id;
-    private String login;
+    private String email;
     private PerfilUsuario perfil;
     private boolean ativo;
     private PessoaResumoResponseDto pessoa;
 
     public Long id() { return id; }
-    public String login() { return login; }
+    public String email() { return email; }
     public PerfilUsuario perfil() { return perfil; }
     public boolean ativo() { return ativo; }
     public PessoaResumoResponseDto pessoa() { return pessoa; }

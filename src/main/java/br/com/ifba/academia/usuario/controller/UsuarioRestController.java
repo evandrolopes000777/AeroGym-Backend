@@ -8,8 +8,8 @@ import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.usuario.dto.UsuarioGetResponseDto;
 import br.com.ifba.academia.usuario.dto.CadastroAlunoRequestDto;
-import br.com.ifba.academia.usuario.dto.UsuarioLoginRequestDto;
-import br.com.ifba.academia.usuario.dto.UsuarioLoginResponseDto;
+import br.com.ifba.academia.usuario.dto.UsuarioAutenticacaoRequestDto;
+import br.com.ifba.academia.usuario.dto.UsuarioAutenticacaoResponseDto;
 import br.com.ifba.academia.usuario.dto.UsuarioPostRequestDto;
 import br.com.ifba.academia.usuario.dto.UsuarioPutRequestDto;
 import br.com.ifba.academia.usuario.entity.Usuario;
@@ -106,12 +106,12 @@ public class UsuarioRestController {
         if (requisicao == null) {
             throw new BusinessException("O corpo da requisição é obrigatório.");
         }
-        Usuario dadosAtualizados = objectMapperUtil.map(requisicao, Usuario.class);
-        Usuario usuario = usuarioService.findById(id);
-        usuario.setLogin(dadosAtualizados.getLogin());
-        usuario.setPerfil(dadosAtualizados.getPerfil());
-        if (dadosAtualizados.getSenha() != null && !dadosAtualizados.getSenha().isBlank()) {
-            usuario.setSenha(dadosAtualizados.getSenha());
+        Usuario usuario = new Usuario();
+        usuario.setId(id);
+        usuario.setEmail(requisicao.getEmail());
+        usuario.setPerfil(requisicao.getPerfil());
+        if (requisicao.getSenha() != null && !requisicao.getSenha().isBlank()) {
+            usuario.setSenha(requisicao.getSenha());
         }
         if (requisicao.getPessoaId() != null) {
             associarPessoa(requisicao.getPessoaId(), usuario);
@@ -146,14 +146,15 @@ public class UsuarioRestController {
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping("/login")
-    public ResponseEntity<UsuarioLoginResponseDto> autenticar(@Valid @RequestBody UsuarioLoginRequestDto requisicao) {
-        if (requisicao == null || requisicao.getLogin() == null || requisicao.getSenha() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe login e senha.");
+    @PostMapping("/autenticar")
+    public ResponseEntity<UsuarioAutenticacaoResponseDto> autenticar(
+            @Valid @RequestBody UsuarioAutenticacaoRequestDto requisicao) {
+        if (requisicao == null || requisicao.getEmail() == null || requisicao.getSenha() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe e-mail e senha.");
         }
-        Usuario usuario = usuarioService.autenticar(requisicao.getLogin(), requisicao.getSenha());
+        Usuario usuario = usuarioService.autenticar(requisicao.getEmail(), requisicao.getSenha());
         UsuarioGetResponseDto resposta = objectMapperUtil.map(usuario, UsuarioGetResponseDto.class);
-        return ResponseEntity.ok(new UsuarioLoginResponseDto(resposta, sessaoAutenticacaoService.criar(usuario)));
+        return ResponseEntity.ok(new UsuarioAutenticacaoResponseDto(resposta, sessaoAutenticacaoService.criar(usuario)));
     }
 
     private void associarPessoa(Long pessoaId, Usuario usuario) {

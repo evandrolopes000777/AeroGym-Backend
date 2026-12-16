@@ -18,26 +18,26 @@ public class InicializadorAdministrador implements CommandLineRunner {
     @Autowired
     private UsuarioRepository usuarioRepository;
     private final PessoaIService pessoaService;
-    private final String login;
+    private final String email;
     private final String senha;
     private final String cpf;
 
     public InicializadorAdministrador(
             UsuarioIService usuarioService,
             PessoaIService pessoaService,
-            @Value("${aerogym.bootstrap.admin.login:}") String login,
+            @Value("${aerogym.bootstrap.admin.email:}") String email,
             @Value("${aerogym.bootstrap.admin.password:}") String senha,
             @Value("${aerogym.bootstrap.admin.cpf:}") String cpf) {
         this.usuarioService = usuarioService;
         this.pessoaService = pessoaService;
-        this.login = login;
+        this.email = email;
         this.senha = senha;
         this.cpf = cpf;
     }
 
     @Override
     public void run(String... args) {
-        if (login.isBlank() || senha.isBlank() || cpf.isBlank() || usuarioRepository.count() > 0) {
+        if (email.isBlank() || senha.isBlank() || cpf.isBlank() || usuarioRepository.count() > 0) {
             return;
         }
 
@@ -48,7 +48,7 @@ public class InicializadorAdministrador implements CommandLineRunner {
         pessoa = pessoaService.save(pessoa);
 
         Usuario administrador = new Usuario();
-        administrador.setLogin(login);
+        administrador.setEmail(email);
         administrador.setSenha(senha);
         administrador.setPerfil(br.com.ifba.academia.usuario.entity.PerfilUsuario.ADMIN);
         administrador.setPessoa(pessoa);

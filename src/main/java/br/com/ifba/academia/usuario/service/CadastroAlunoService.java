@@ -7,6 +7,7 @@ import br.com.ifba.academia.usuario.dto.CadastroAlunoRequestDto;
 import br.com.ifba.academia.usuario.entity.Usuario;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Locale;
 
 @Service
 public class CadastroAlunoService {
@@ -29,7 +30,7 @@ public class CadastroAlunoService {
         Pessoa pessoaSalva = pessoaService.save(pessoa);
 
         Usuario usuario = new Usuario();
-        usuario.setLogin(requisicao.getLogin().trim());
+        usuario.setEmail(requisicao.getEmail().trim().toLowerCase(Locale.ROOT));
         usuario.setSenha(requisicao.getSenha());
         usuario.setPerfil(br.com.ifba.academia.usuario.entity.PerfilUsuario.ALUNO);
         usuario.setPessoa(pessoaSalva);

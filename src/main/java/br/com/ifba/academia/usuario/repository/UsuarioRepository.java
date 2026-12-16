@@ -13,13 +13,13 @@ import org.springframework.data.jpa.repository.EntityGraph;
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     
     @EntityGraph(attributePaths = {"pessoa"})
-    Optional<Usuario> findByLogin(String login);
+    Optional<Usuario> findByEmail(String email);
 
     Optional<Usuario> findByPessoaId(Long pessoaId);
     
-    boolean existsByLogin(String login);
+    boolean existsByEmail(String email);
 
-    boolean existsByLoginAndIdNot(String login, Long id);
+    boolean existsByEmailAndIdNot(String email, Long id);
     
     List<Usuario> findByAtivoTrue();
 

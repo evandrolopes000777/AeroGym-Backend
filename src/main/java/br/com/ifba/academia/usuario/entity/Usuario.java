@@ -9,6 +9,9 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -21,8 +24,11 @@ import lombok.Setter;
 @NoArgsConstructor
 public class Usuario extends PersistenceEntity {
 
-    @Column(name = "login", nullable = false, unique = true, length = 50)
-    private String login;
+    @NotBlank(message = "O e-mail é obrigatório.")
+    @Email(message = "Informe um e-mail válido.")
+    @Size(max = 100, message = "O e-mail deve ter no máximo 100 caracteres.")
+    @Column(name = "email", nullable = false, unique = true, length = 100)
+    private String email;
 
     @Column(name = "senha", nullable = false)
     private String senha;

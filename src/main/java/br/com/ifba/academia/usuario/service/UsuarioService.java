@@ -14,6 +14,10 @@ import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.repository.UsuarioRepository;
 import java.util.List;
 import java.util.Optional;
+import java.util.Locale;
+import java.util.Set;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -38,20 +42,24 @@ public class UsuarioService implements UsuarioIService {
     @Autowired
     private PasswordEncoder codificadorSenha;
 
+    @Autowired
+    private Validator validator;
+
     @Override
     @Transactional
     public Usuario save(Usuario usuario) {
         if (usuario == null) throw new BusinessException("Os dados do usuário são obrigatórios.");
         if (usuario.getId() != null) throw new BusinessException("O ID deve ser nulo para cadastrar um usuário.");
-        validarLogin(usuario.getLogin());
+        String email = normalizarEmail(usuario.getEmail());
+        validarEmail(email);
         validarSenha(usuario.getSenha());
         Pessoa pessoa = obterPessoaAtiva(usuario.getPessoa());
         validarPerfilPessoa(usuario.getPerfil(), pessoa);
-        if (usuarioRepository.existsByLogin(usuario.getLogin().trim())) {
-            throw new ConflictException("Já existe um usuário cadastrado com este login.");
+        if (usuarioRepository.existsByEmail(email)) {
+            throw new ConflictException("Já existe um usuário cadastrado com este e-mail.");
         }
 
-        usuario.setLogin(usuario.getLogin().trim());
+        usuario.setEmail(email);
         usuario.setPessoa(pessoa);
         usuario.setSenha(codificadorSenha.encode(usuario.getSenha()));
         usuario.setAtivo(true);
@@ -67,21 +75,25 @@ public class UsuarioService implements UsuarioIService {
 
         Usuario usuario = usuarioRepository.findById(dadosAtualizados.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado."));
-        validarLogin(dadosAtualizados.getLogin());
-        if (usuarioRepository.existsByLoginAndIdNot(dadosAtualizados.getLogin().trim(), usuario.getId())) {
-            throw new ConflictException("Já existe um usuário cadastrado com este login.");
+        String email = normalizarEmail(dadosAtualizados.getEmail());
+        validarEmail(email);
+        if (usuarioRepository.existsByEmailAndIdNot(email, usuario.getId())) {
+            throw new ConflictException("Já existe um usuário cadastrado com este e-mail.");
         }
 
         Pessoa pessoa = dadosAtualizados.getPessoa() == null
                 ? usuario.getPessoa() : obterPessoaAtiva(dadosAtualizados.getPessoa());
         validarPerfilPessoa(dadosAtualizados.getPerfil(), pessoa);
 
-        usuario.setLogin(dadosAtualizados.getLogin().trim());
+        usuario.setEmail(email);
         usuario.setPerfil(dadosAtualizados.getPerfil());
         usuario.setPessoa(pessoa);
-        if (dadosAtualizados.getSenha() != null && !dadosAtualizados.getSenha().isBlank()) {
-            validarSenha(dadosAtualizados.getSenha());
-            usuario.setSenha(codificadorSenha.encode(dadosAtualizados.getSenha()));
+        String novaSenha = dadosAtualizados.getSenha();
+        boolean senhaJaArmazenada = novaSenha != null && novaSenha.startsWith("$2")
+                && novaSenha.equals(usuario.getSenha());
+        if (novaSenha != null && !novaSenha.isBlank() && !senhaJaArmazenada) {
+            validarSenha(novaSenha);
+            usuario.setSenha(codificadorSenha.encode(novaSenha));
         }
 
         Usuario salvo = usuarioRepository.save(usuario);
@@ -138,21 +150,22 @@ public class UsuarioService implements UsuarioIService {
 
     @Override
     @Transactional
-    public Usuario autenticar(String login, String senha) {
-        if (login == null || login.isBlank()) throw new BusinessException("O login deve ser informado.");
+    public Usuario autenticar(String email, String senha) {
+        email = normalizarEmail(email);
+        validarEmail(email);
         if (senha == null || senha.isBlank()) throw new BusinessException("A senha deve ser informada.");
-        Optional<Usuario> usuarioOpt = usuarioRepository.findByLogin(login.trim());
-        if (usuarioOpt.isEmpty()) throw new UnauthorizedException("Login ou senha inválidos.");
+        Optional<Usuario> usuarioOpt = usuarioRepository.findByEmail(email);
+        if (usuarioOpt.isEmpty()) throw new UnauthorizedException("E-mail ou senha inválidos.");
         Usuario usuario = usuarioOpt.get();
         if (!Boolean.TRUE.equals(usuario.getAtivo()) || usuario.getPessoa() == null
                 || !Boolean.TRUE.equals(usuario.getPessoa().getAtivo())) {
-            throw new UnauthorizedException("Login ou senha inválidos.");
+            throw new UnauthorizedException("E-mail ou senha inválidos.");
         }
         validarPerfilPessoa(usuario.getPerfil(), usuario.getPessoa());
         String senhaArmazenada = usuario.getSenha();
         boolean senhaValida = senhaArmazenada != null && senhaArmazenada.startsWith("$2")
                 ? codificadorSenha.matches(senha, senhaArmazenada) : senha.equals(senhaArmazenada);
-        if (!senhaValida) throw new UnauthorizedException("Login ou senha inválidos.");
+        if (!senhaValida) throw new UnauthorizedException("E-mail ou senha inválidos.");
         if (senhaArmazenada != null && !senhaArmazenada.startsWith("$2")) {
             usuario.setSenha(codificadorSenha.encode(senha));
             usuarioRepository.save(usuario);
@@ -181,9 +194,15 @@ public class UsuarioService implements UsuarioIService {
         }
     }
 
-    private void validarLogin(String login) {
-        if (login == null || login.isBlank()) throw new BusinessException("O campo login é obrigatório.");
-        if (login.trim().length() > 50) throw new BusinessException("O login deve ter no máximo 50 caracteres.");
+    private String normalizarEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private void validarEmail(String email) {
+        Set<ConstraintViolation<Usuario>> violacoes = validator.validateValue(Usuario.class, "email", email);
+        if (!violacoes.isEmpty()) {
+            throw new BusinessException(violacoes.iterator().next().getMessage());
+        }
     }
 
     private void validarSenha(String senha) {

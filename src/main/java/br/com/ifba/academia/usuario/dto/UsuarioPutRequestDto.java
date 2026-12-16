@@ -6,12 +6,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Email;
 
 @Data
 public class UsuarioPutRequestDto {
     @NotBlank(message = "é obrigatório")
-    @Size(max = 50, message = "deve ter no máximo 50 caracteres")
-    private String login;
+    @Email(message = "deve ter um formato válido")
+    @Size(max = 100, message = "deve ter no máximo 100 caracteres")
+    private String email;
     @Size(max = 100, message = "deve ter no máximo 100 caracteres")
     private String senha;
     @NotNull(message = "é obrigatório")

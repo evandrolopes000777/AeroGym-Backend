@@ -13,7 +13,7 @@ public interface UsuarioIService {
 
     Page<Usuario> findAll(Pageable pageable);
     
-    Usuario autenticar(String login, String senha);
+    Usuario autenticar(String email, String senha);
     
     void delete(Long id);
 
