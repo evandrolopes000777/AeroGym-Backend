@@ -110,6 +110,7 @@ public class FichaTreinoService implements FichaTreinoIService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public FichaTreino findById(Long id) {
         if (id == null) {
             throw new BusinessException("O ID é obrigatório.");
@@ -119,16 +120,19 @@ public class FichaTreinoService implements FichaTreinoIService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<FichaTreino> findAll() {
         return fichaTreinoRepository.findByAtivoTrue();
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Page<FichaTreino> findAll(Pageable pageable) {
         return fichaTreinoRepository.findByAtivoTrue(pageable);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<FichaTreino> findByAlunoId(Long alunoId) {
         if (alunoId == null) {
             throw new BusinessException("Informe o ID do aluno para visualizar seus treinos.");
@@ -137,6 +141,7 @@ public class FichaTreinoService implements FichaTreinoIService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public FichaTreino buscarFichaAtual(Long alunoId) {
         if (alunoId == null) {
             throw new BusinessException("Informe o ID do aluno para buscar o treino mais recente.");

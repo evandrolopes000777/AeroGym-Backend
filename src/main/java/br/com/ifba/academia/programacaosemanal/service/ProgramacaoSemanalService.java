@@ -83,17 +83,6 @@ public class ProgramacaoSemanalService implements ProgramacaoSemanalIService {
         List<DiaProgramacaoSemanal> dias = construirDias(
                 aluno, requisicao.getDias(), fichasDaSemana, fichasReaproveitadas);
         ProgramacaoSemanal programacao = salvar(aluno, dias);
-
-        Set<Long> fichasMantidas = dias.stream()
-                .map(DiaProgramacaoSemanal::getFichaTreino)
-                .filter(Objects::nonNull)
-                .map(FichaTreino::getId)
-                .collect(Collectors.toSet());
-        fichasDaSemana.values().stream()
-                .filter(ficha -> !fichasMantidas.contains(ficha.getId()) && Boolean.TRUE.equals(ficha.getAtivo()))
-                .map(FichaTreino::getId)
-                .distinct()
-                .forEach(fichaTreinoService::delete);
         return construirResposta(alunoId, programacao);
     }
 
