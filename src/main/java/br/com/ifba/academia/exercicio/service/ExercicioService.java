@@ -27,6 +27,7 @@ public class ExercicioService implements ExercicioIService {
         if (exercicio.getId() != null) {
             throw new BusinessException("O ID deve ser nulo para novos cadastros.");
         }
+        normalizarCampos(exercicio);
         validarNome(exercicio.getNome());
 
         exercicio.setAtivo(true);
@@ -49,6 +50,7 @@ public class ExercicioService implements ExercicioIService {
         if (!exercicioDb.getAtivo()) {
             throw new ConflictException("Não é permitido alterar um exercício inativo.");
         }
+        normalizarCampos(exercicio);
         validarNome(exercicio.getNome());
         
         // Atualiza apenas os atributos permitidos do catálogo
@@ -101,6 +103,15 @@ public class ExercicioService implements ExercicioIService {
         }
         if (nome.trim().length() > 100) {
             throw new BusinessException("O nome do exercício deve ter no máximo 100 caracteres.");
+        }
+    }
+
+    private void normalizarCampos(Exercicio exercicio) {
+        exercicio.setNome(exercicio.getNome() == null ? null : exercicio.getNome().trim());
+        String grupoMuscular = exercicio.getGrupoMuscular();
+        if (grupoMuscular != null) {
+            grupoMuscular = grupoMuscular.trim();
+            exercicio.setGrupoMuscular(grupoMuscular.isEmpty() ? null : grupoMuscular);
         }
     }
 }

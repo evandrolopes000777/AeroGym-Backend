@@ -9,6 +9,6 @@ public class ExercicioPutRequestDto {
     @NotBlank(message = "é obrigatório")
     @Size(max = 100, message = "deve ter no máximo 100 caracteres")
     private String nome;
-    @Size(max = 100, message = "deve ter no máximo 100 caracteres")
+    @Size(max = 50, message = "deve ter no máximo 50 caracteres")
     private String grupoMuscular;
 }

@@ -86,6 +86,8 @@ public class PessoaService implements PessoaIService {
                 && !(pessoa instanceof br.com.ifba.academia.pessoa.entity.Administrador)) {
             throw new BusinessException("A pessoa deve ser classificada como aluno ou administrador.");
         }
+        normalizarCampos(pessoa);
+        validarNome(pessoa.getNome());
         validarCpf(pessoa.getCpf());
         if (pessoaRepository.existsByCpf(pessoa.getCpf())) {
             throw new ConflictException("Já existe uma pessoa com este CPF cadastrada no sistema.");
@@ -104,6 +106,8 @@ public class PessoaService implements PessoaIService {
         if (pessoa.getId() != null) {
             Pessoa pessoaAtual = pessoaRepository.findById(pessoa.getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Pessoa nao encontrada"));
+            normalizarCampos(pessoa);
+            validarNome(pessoa.getNome());
             validarCpf(pessoa.getCpf());
             if (pessoaRepository.existsByCpfAndIdNot(pessoa.getCpf(), pessoa.getId())) {
                 throw new ConflictException("Já existe uma pessoa com este CPF cadastrada no sistema.");
@@ -120,6 +124,24 @@ public class PessoaService implements PessoaIService {
     private void validarCpf(String cpf) {
         if (cpf == null || !cpf.matches("\\d{11}")) {
             throw new BusinessException("O CPF deve conter exatamente 11 dígitos.");
+        }
+    }
+
+    private void normalizarCampos(Pessoa pessoa) {
+        pessoa.setNome(pessoa.getNome() == null ? null : pessoa.getNome().trim());
+        pessoa.setCpf(pessoa.getCpf() == null ? null : pessoa.getCpf().trim());
+        pessoa.setTelefone(normalizarOpcional(pessoa.getTelefone()));
+    }
+
+    private String normalizarOpcional(String valor) {
+        if (valor == null) return null;
+        String normalizado = valor.trim();
+        return normalizado.isEmpty() ? null : normalizado;
+    }
+
+    private void validarNome(String nome) {
+        if (nome == null || nome.isBlank()) {
+            throw new BusinessException("O nome da pessoa é obrigatório.");
         }
     }
 
