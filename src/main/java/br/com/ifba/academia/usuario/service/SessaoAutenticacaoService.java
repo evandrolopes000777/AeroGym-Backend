@@ -1,7 +1,9 @@
 package br.com.ifba.academia.usuario.service;
 
 import br.com.ifba.academia.usuario.entity.SessaoAutenticacao;
+import br.com.ifba.academia.usuario.entity.PerfilUsuario;
 import br.com.ifba.academia.usuario.entity.Usuario;
+import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.usuario.repository.SessaoAutenticacaoRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -31,7 +33,7 @@ public class SessaoAutenticacaoService {
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public void exigirAdministrador(String authorization) {
         Sessao sessao = obterSessao(authorization);
-        if (!"ADMIN".equalsIgnoreCase(sessao.perfil())) {
+        if (sessao.perfil() != PerfilUsuario.ADMIN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso restrito a administradores.");
         }
     }
@@ -48,7 +50,18 @@ public class SessaoAutenticacaoService {
 
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public boolean ehAdministrador(String authorization) {
-        return "ADMIN".equalsIgnoreCase(obterSessao(authorization).perfil());
+        return obterSessao(authorization).perfil() == PerfilUsuario.ADMIN;
+    }
+
+    @Transactional(noRollbackFor = ResponseStatusException.class)
+    public void exigirAcessoAoAluno(String authorization, Long alunoId) {
+        Sessao sessao = obterSessao(authorization);
+        if (sessao.perfil() == PerfilUsuario.ADMIN) {
+            return;
+        }
+        if (sessao.perfil() != PerfilUsuario.ALUNO || !java.util.Objects.equals(sessao.pessoaId(), alunoId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso restrito aos próprios dados.");
+        }
     }
 
     @Transactional
@@ -71,7 +84,12 @@ public class SessaoAutenticacaoService {
             sessoes.delete(sessao);
             throw sessaoInvalida();
         }
-        return new Sessao(usuario.getId(), usuario.getPerfil());
+        if (usuario.getPerfil() == PerfilUsuario.ALUNO && !(usuario.getPessoa() instanceof Aluno)
+                || usuario.getPerfil() == PerfilUsuario.ADMIN
+                        && !(usuario.getPessoa() instanceof br.com.ifba.academia.pessoa.entity.Administrador)) {
+            throw sessaoInvalida();
+        }
+        return new Sessao(usuario.getId(), usuario.getPerfil(), usuario.getPessoa().getId());
     }
 
     private String extrairToken(String authorization) {
@@ -96,5 +114,5 @@ public class SessaoAutenticacaoService {
         return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão inválida. Faça login novamente.");
     }
 
-    private record Sessao(Long usuarioId, String perfil) { }
+    private record Sessao(Long usuarioId, PerfilUsuario perfil, Long pessoaId) { }
 }

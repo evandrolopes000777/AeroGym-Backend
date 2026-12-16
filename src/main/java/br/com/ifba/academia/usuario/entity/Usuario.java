@@ -4,20 +4,21 @@ import br.com.ifba.academia.infrastructure.entity.PersistenceEntity;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Entity
 @Table(name = "usuarios")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
-@AllArgsConstructor
-@EqualsAndHashCode(callSuper = false)
 public class Usuario extends PersistenceEntity {
 
     @Column(name = "login", nullable = false, unique = true, length = 50)
@@ -26,8 +27,9 @@ public class Usuario extends PersistenceEntity {
     @Column(name = "senha", nullable = false)
     private String senha;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "perfil", nullable = false, length = 20)
-    private String perfil; // Deve ser somente "ADMIN" ou "ALUNO"
+    private PerfilUsuario perfil;
 
     @Column(name = "ativo", nullable = false)
     private Boolean ativo = true;

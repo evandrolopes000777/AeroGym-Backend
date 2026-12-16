@@ -4,17 +4,22 @@ import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.academia.infrastructure.exception.UnauthorizedException;
+import br.com.ifba.academia.pessoa.entity.Administrador;
+import br.com.ifba.academia.pessoa.entity.Aluno;
+import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.repository.PessoaRepository;
+import br.com.ifba.academia.pessoa.service.PessoaIService;
+import br.com.ifba.academia.usuario.entity.PerfilUsuario;
 import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.repository.UsuarioRepository;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UsuarioService implements UsuarioIService {
@@ -25,6 +30,9 @@ public class UsuarioService implements UsuarioIService {
     private PessoaRepository pessoaRepository;
 
     @Autowired
+    private PessoaIService pessoaService;
+
+    @Autowired
     private SessaoAutenticacaoService sessaoAutenticacaoService;
 
     @Autowired
@@ -33,15 +41,18 @@ public class UsuarioService implements UsuarioIService {
     @Override
     @Transactional
     public Usuario save(Usuario usuario) {
-        if (usuario == null) throw new BusinessException("Os dados do usuario nao podem ser nulos");
-        if (usuario.getId() != null) throw new BusinessException("O ID do usuario deve ser nulo");
-        if (usuario.getLogin() == null || usuario.getLogin().isBlank()) throw new BusinessException("O campo login e obrigatorio");
-        if (usuario.getSenha() == null || usuario.getSenha().isBlank()) throw new BusinessException("O campo senha e obrigatorio");
-        if (!perfilValido(usuario.getPerfil())) throw new BusinessException("O perfil deve ser ADMIN ou ALUNO");
-        if (usuario.getPessoa() == null || usuario.getPessoa().getId() == null) throw new BusinessException("O usuario deve estar vinculado a uma pessoa previamente cadastrada");
-        if (!Boolean.TRUE.equals(usuario.getPessoa().getAtivo())) throw new BusinessException("Não é possível criar usuário para uma pessoa inativa.");
-        if (usuarioRepository.existsByLogin(usuario.getLogin())) throw new ConflictException("Ja existe um usuario cadastrado com este login");
+        if (usuario == null) throw new BusinessException("Os dados do usuário são obrigatórios.");
+        if (usuario.getId() != null) throw new BusinessException("O ID deve ser nulo para cadastrar um usuário.");
+        validarLogin(usuario.getLogin());
+        validarSenha(usuario.getSenha());
+        Pessoa pessoa = obterPessoaAtiva(usuario.getPessoa());
+        validarPerfilPessoa(usuario.getPerfil(), pessoa);
+        if (usuarioRepository.existsByLogin(usuario.getLogin().trim())) {
+            throw new ConflictException("Já existe um usuário cadastrado com este login.");
+        }
 
+        usuario.setLogin(usuario.getLogin().trim());
+        usuario.setPessoa(pessoa);
         usuario.setSenha(codificadorSenha.encode(usuario.getSenha()));
         usuario.setAtivo(true);
         return usuarioRepository.save(usuario);
@@ -49,35 +60,47 @@ public class UsuarioService implements UsuarioIService {
 
     @Override
     @Transactional
-    public Usuario update(Usuario usuario) {
-        if (usuario == null) throw new BusinessException("Os dados do usuario nao podem ser nulos");
-        if (usuario.getId() == null) throw new BusinessException("O ID e obrigatorio para atualizar o usuario");
-        if (!usuarioRepository.existsById(usuario.getId())) throw new ResourceNotFoundException("Usuario nao encontrado");
-        if (usuario.getLogin() == null || usuario.getLogin().isBlank()) throw new BusinessException("O campo login e obrigatorio");
-        if (usuarioRepository.existsByLoginAndIdNot(usuario.getLogin(), usuario.getId())) {
-            throw new ConflictException("Ja existe um usuario cadastrado com este login");
+    public Usuario update(Usuario dadosAtualizados) {
+        if (dadosAtualizados == null || dadosAtualizados.getId() == null) {
+            throw new BusinessException("O ID é obrigatório para atualizar o usuário.");
         }
-        if (!perfilValido(usuario.getPerfil())) throw new BusinessException("O perfil deve ser ADMIN ou ALUNO");
-        if (usuario.getPessoa() == null || !Boolean.TRUE.equals(usuario.getPessoa().getAtivo())) {
-            throw new BusinessException("Não é possível associar usuário a uma pessoa inativa.");
+
+        Usuario usuario = usuarioRepository.findById(dadosAtualizados.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado."));
+        validarLogin(dadosAtualizados.getLogin());
+        if (usuarioRepository.existsByLoginAndIdNot(dadosAtualizados.getLogin().trim(), usuario.getId())) {
+            throw new ConflictException("Já existe um usuário cadastrado com este login.");
         }
-        if (usuario.getSenha() != null && !usuario.getSenha().isBlank() && !usuario.getSenha().startsWith("$2")) {
-            usuario.setSenha(codificadorSenha.encode(usuario.getSenha()));
+
+        Pessoa pessoa = dadosAtualizados.getPessoa() == null
+                ? usuario.getPessoa() : obterPessoaAtiva(dadosAtualizados.getPessoa());
+        validarPerfilPessoa(dadosAtualizados.getPerfil(), pessoa);
+
+        usuario.setLogin(dadosAtualizados.getLogin().trim());
+        usuario.setPerfil(dadosAtualizados.getPerfil());
+        usuario.setPessoa(pessoa);
+        if (dadosAtualizados.getSenha() != null && !dadosAtualizados.getSenha().isBlank()) {
+            validarSenha(dadosAtualizados.getSenha());
+            usuario.setSenha(codificadorSenha.encode(dadosAtualizados.getSenha()));
         }
-        Usuario atualizado = usuarioRepository.save(usuario);
-        sessaoAutenticacaoService.revogarTodasDoUsuario(usuario.getId());
-        return atualizado;
+
+        Usuario salvo = usuarioRepository.save(usuario);
+        sessaoAutenticacaoService.revogarTodasDoUsuario(salvo.getId());
+        return salvo;
     }
 
     @Override
     @Transactional
     public void delete(Long id) {
-        if (id == null) throw new BusinessException("O ID nao pode ser nulo para remocao");
-        Usuario usuario = usuarioRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Usuario nao encontrado"));
-        if (!Boolean.TRUE.equals(usuario.getAtivo())) throw new BusinessException("Este usuario ja consta como desativado no sistema");
-        if ("ALUNO".equalsIgnoreCase(usuario.getPerfil()) && usuario.getPessoa() != null) {
-            usuario.getPessoa().setAtivo(false);
-            pessoaRepository.save(usuario.getPessoa());
+        if (id == null) throw new BusinessException("O ID é obrigatório para desativar um usuário.");
+        Usuario usuario = usuarioRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado."));
+        if (!Boolean.TRUE.equals(usuario.getAtivo())) {
+            throw new ConflictException("Este usuário já está desativado.");
+        }
+        validarPerfilPessoa(usuario.getPerfil(), usuario.getPessoa());
+        if (usuario.getPerfil() == PerfilUsuario.ALUNO && usuario.getPessoa() != null) {
+            pessoaService.delete(usuario.getPessoa().getId());
         }
         usuario.setAtivo(false);
         usuarioRepository.save(usuario);
@@ -89,8 +112,8 @@ public class UsuarioService implements UsuarioIService {
     public void desativarAluno(Long id) {
         if (id == null) throw new BusinessException("O ID do aluno é obrigatório.");
         Usuario usuario = usuarioRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Usuario nao encontrado"));
-        if (!"ALUNO".equalsIgnoreCase(usuario.getPerfil())) {
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado."));
+        if (usuario.getPerfil() != PerfilUsuario.ALUNO || !(usuario.getPessoa() instanceof Aluno)) {
             throw new BusinessException("A operação de desativação conjunta só aceita contas de aluno.");
         }
         delete(id);
@@ -98,8 +121,9 @@ public class UsuarioService implements UsuarioIService {
 
     @Override
     public Usuario findById(Long id) {
-        if (id == null) throw new BusinessException("O ID nao pode ser nulo");
-        return usuarioRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Usuario nao encontrado"));
+        if (id == null) throw new BusinessException("O ID é obrigatório.");
+        return usuarioRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado."));
     }
 
     @Override
@@ -115,15 +139,16 @@ public class UsuarioService implements UsuarioIService {
     @Override
     @Transactional
     public Usuario autenticar(String login, String senha) {
-        if (login == null || login.isBlank()) throw new BusinessException("O login deve ser informado");
-        if (senha == null || senha.isBlank()) throw new BusinessException("A senha deve ser informada");
-        Optional<Usuario> usuarioOpt = usuarioRepository.findByLogin(login);
+        if (login == null || login.isBlank()) throw new BusinessException("O login deve ser informado.");
+        if (senha == null || senha.isBlank()) throw new BusinessException("A senha deve ser informada.");
+        Optional<Usuario> usuarioOpt = usuarioRepository.findByLogin(login.trim());
         if (usuarioOpt.isEmpty()) throw new UnauthorizedException("Login ou senha inválidos.");
         Usuario usuario = usuarioOpt.get();
         if (!Boolean.TRUE.equals(usuario.getAtivo()) || usuario.getPessoa() == null
                 || !Boolean.TRUE.equals(usuario.getPessoa().getAtivo())) {
             throw new UnauthorizedException("Login ou senha inválidos.");
         }
+        validarPerfilPessoa(usuario.getPerfil(), usuario.getPessoa());
         String senhaArmazenada = usuario.getSenha();
         boolean senhaValida = senhaArmazenada != null && senhaArmazenada.startsWith("$2")
                 ? codificadorSenha.matches(senha, senhaArmazenada) : senha.equals(senhaArmazenada);
@@ -135,7 +160,36 @@ public class UsuarioService implements UsuarioIService {
         return usuario;
     }
 
-    private boolean perfilValido(String perfil) {
-        return perfil != null && (perfil.equalsIgnoreCase("ADMIN") || perfil.equalsIgnoreCase("ALUNO"));
+    private Pessoa obterPessoaAtiva(Pessoa referencia) {
+        if (referencia == null || referencia.getId() == null) {
+            throw new BusinessException("O usuário deve estar vinculado a uma pessoa previamente cadastrada.");
+        }
+        Pessoa pessoa = pessoaRepository.findById(referencia.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Pessoa não encontrada."));
+        if (!Boolean.TRUE.equals(pessoa.getAtivo())) {
+            throw new BusinessException("Não é possível criar ou associar usuário a uma pessoa inativa.");
+        }
+        return pessoa;
+    }
+
+    private void validarPerfilPessoa(PerfilUsuario perfil, Pessoa pessoa) {
+        if (perfil == null) throw new BusinessException("O perfil do usuário é obrigatório.");
+        boolean condizente = perfil == PerfilUsuario.ALUNO && pessoa instanceof Aluno
+                || perfil == PerfilUsuario.ADMIN && pessoa instanceof Administrador;
+        if (!condizente) {
+            throw new BusinessException("O perfil da conta deve corresponder ao tipo da pessoa vinculada.");
+        }
+    }
+
+    private void validarLogin(String login) {
+        if (login == null || login.isBlank()) throw new BusinessException("O campo login é obrigatório.");
+        if (login.trim().length() > 50) throw new BusinessException("O login deve ter no máximo 50 caracteres.");
+    }
+
+    private void validarSenha(String senha) {
+        if (senha == null || senha.isBlank()) throw new BusinessException("O campo senha é obrigatório.");
+        if (senha.length() < 5 || senha.length() > 100) {
+            throw new BusinessException("A senha deve ter entre 5 e 100 caracteres.");
+        }
     }
 }

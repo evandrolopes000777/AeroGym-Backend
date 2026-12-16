@@ -3,20 +3,24 @@ package br.com.ifba.academia.pessoa.entity;
 import br.com.ifba.academia.infrastructure.entity.PersistenceEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Inheritance;
+import jakarta.persistence.InheritanceType;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.time.LocalDate;
 import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Entity
 @Table(name = "pessoas")
-@Data
+@Inheritance(strategy = InheritanceType.JOINED)
+@Getter
+@Setter
 @AllArgsConstructor
 @NoArgsConstructor
-@EqualsAndHashCode(callSuper = false)
-public class Pessoa extends PersistenceEntity {
+public abstract class Pessoa extends PersistenceEntity {
 
     @Column(name = "nome", nullable = false)
     private String nome;
@@ -32,8 +36,9 @@ public class Pessoa extends PersistenceEntity {
 
     @Column(name = "ativo", nullable = false)
     private Boolean ativo = true;
-    
-    @Column(name = "is_administrador", nullable = false)
-    private Boolean isAdministrador = false;
 
+    @Transient
+    public TipoPessoa getTipoPessoa() {
+        return this instanceof Administrador ? TipoPessoa.ADMINISTRADOR : TipoPessoa.ALUNO;
+    }
 }

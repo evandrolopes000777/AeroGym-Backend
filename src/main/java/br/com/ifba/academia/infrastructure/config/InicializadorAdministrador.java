@@ -1,5 +1,6 @@
 package br.com.ifba.academia.infrastructure.config;
 
+import br.com.ifba.academia.pessoa.entity.Administrador;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.usuario.entity.Usuario;
@@ -40,17 +41,16 @@ public class InicializadorAdministrador implements CommandLineRunner {
             return;
         }
 
-        Pessoa pessoa = new Pessoa();
+        Pessoa pessoa = new Administrador();
         pessoa.setNome("Administrador AeroGym");
         pessoa.setCpf(cpf);
         pessoa.setDataNascimento(LocalDate.of(2000, 1, 1));
-        pessoa.setIsAdministrador(true);
         pessoa = pessoaService.save(pessoa);
 
         Usuario administrador = new Usuario();
         administrador.setLogin(login);
         administrador.setSenha(senha);
-        administrador.setPerfil("ADMIN");
+        administrador.setPerfil(br.com.ifba.academia.usuario.entity.PerfilUsuario.ADMIN);
         administrador.setPessoa(pessoa);
         usuarioService.save(administrador);
     }

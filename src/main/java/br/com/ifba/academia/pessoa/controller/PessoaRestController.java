@@ -6,6 +6,8 @@ import br.com.ifba.academia.pessoa.dto.EnderecoCepResponseDto;
 import br.com.ifba.academia.pessoa.dto.PessoaGetResponseDto;
 import br.com.ifba.academia.pessoa.dto.PessoaPostRequestDto;
 import br.com.ifba.academia.pessoa.dto.PessoaPutRequestDto;
+import br.com.ifba.academia.pessoa.entity.Administrador;
+import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
@@ -77,7 +79,10 @@ public class PessoaRestController {
     public ResponseEntity<PessoaGetResponseDto> save(@Valid @RequestBody PessoaPostRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
-        Pessoa salva = pessoaService.save(objectMapperUtil.map(requisicao, Pessoa.class));
+        Class<? extends Pessoa> tipo = requisicao.getTipoPessoa() == br.com.ifba.academia.pessoa.entity.TipoPessoa.ADMINISTRADOR
+                ? Administrador.class : Aluno.class;
+        Pessoa pessoa = objectMapperUtil.map(requisicao, tipo);
+        Pessoa salva = pessoaService.save(pessoa);
         URI localizacao = URI.create("/api/pessoas/" + salva.getId());
         return ResponseEntity.created(localizacao)
                 .body(objectMapperUtil.map(salva, PessoaGetResponseDto.class));
@@ -87,8 +92,11 @@ public class PessoaRestController {
     public PessoaGetResponseDto update(@PathVariable Long id, @Valid @RequestBody PessoaPutRequestDto requisicao,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
-        Pessoa pessoa = objectMapperUtil.map(requisicao, Pessoa.class);
-        pessoa.setId(id);
+        Pessoa pessoa = pessoaService.findById(id);
+        pessoa.setNome(requisicao.getNome());
+        pessoa.setCpf(requisicao.getCpf());
+        pessoa.setTelefone(requisicao.getTelefone());
+        pessoa.setDataNascimento(requisicao.getDataNascimento());
         return objectMapperUtil.map(pessoaService.update(pessoa), PessoaGetResponseDto.class);
     }
 

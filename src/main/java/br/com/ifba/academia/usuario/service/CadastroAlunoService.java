@@ -1,5 +1,6 @@
 package br.com.ifba.academia.usuario.service;
 
+import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.usuario.dto.CadastroAlunoRequestDto;
@@ -19,19 +20,18 @@ public class CadastroAlunoService {
 
     @Transactional
     public Usuario cadastrar(CadastroAlunoRequestDto requisicao) {
-        Pessoa pessoa = new Pessoa();
+        Pessoa pessoa = new Aluno();
         pessoa.setNome(requisicao.getNome().trim());
         pessoa.setCpf(requisicao.getCpf());
         pessoa.setTelefone(requisicao.getTelefone() == null ? null : requisicao.getTelefone().trim());
         pessoa.setDataNascimento(requisicao.getDataNascimento());
-        pessoa.setIsAdministrador(false);
 
         Pessoa pessoaSalva = pessoaService.save(pessoa);
 
         Usuario usuario = new Usuario();
         usuario.setLogin(requisicao.getLogin().trim());
         usuario.setSenha(requisicao.getSenha());
-        usuario.setPerfil("ALUNO");
+        usuario.setPerfil(br.com.ifba.academia.usuario.entity.PerfilUsuario.ALUNO);
         usuario.setPessoa(pessoaSalva);
 
         return usuarioService.save(usuario);

@@ -2,6 +2,10 @@ package br.com.ifba.academia.pessoa.service;
 
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.repository.PessoaRepository;
+import br.com.ifba.academia.pessoa.entity.Aluno;
+import br.com.ifba.academia.planoaluno.repository.PlanoAlunoRepository;
+import br.com.ifba.academia.fichatreino.repository.FichaTreinoRepository;
+import br.com.ifba.academia.programacaosemanal.repository.ProgramacaoSemanalRepository;
 import br.com.ifba.academia.usuario.repository.UsuarioRepository;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
@@ -25,6 +29,15 @@ public class PessoaService implements PessoaIService {
 
     @Autowired
     private SessaoAutenticacaoService sessaoAutenticacaoService;
+
+    @Autowired
+    private PlanoAlunoRepository planoAlunoRepository;
+
+    @Autowired
+    private FichaTreinoRepository fichaTreinoRepository;
+
+    @Autowired
+    private ProgramacaoSemanalRepository programacaoSemanalRepository;
 
     @Override
     public List<Pessoa> findAll() {
@@ -69,6 +82,10 @@ public class PessoaService implements PessoaIService {
         if (pessoa.getId() != null) {
             throw new BusinessException("Para cadastrar uma nova pessoa na academia o ID deve ser nulo");
         }
+        if (!(pessoa instanceof Aluno)
+                && !(pessoa instanceof br.com.ifba.academia.pessoa.entity.Administrador)) {
+            throw new BusinessException("A pessoa deve ser classificada como aluno ou administrador.");
+        }
         validarCpf(pessoa.getCpf());
         if (pessoaRepository.existsByCpf(pessoa.getCpf())) {
             throw new ConflictException("Já existe uma pessoa com este CPF cadastrada no sistema.");
@@ -95,9 +112,6 @@ public class PessoaService implements PessoaIService {
             pessoaAtual.setCpf(pessoa.getCpf());
             pessoaAtual.setTelefone(pessoa.getTelefone());
             pessoaAtual.setDataNascimento(pessoa.getDataNascimento());
-            if (pessoa.getIsAdministrador() != null) {
-                pessoaAtual.setIsAdministrador(pessoa.getIsAdministrador());
-            }
             return pessoaRepository.save(pessoaAtual);
         }
         throw new BusinessException("Para atualizar os dados o ID e obrigatorio.");
@@ -119,6 +133,25 @@ public class PessoaService implements PessoaIService {
             if (Boolean.TRUE.equals(pessoaDb.getAtivo())) {
                 pessoaDb.setAtivo(false);
                 pessoaRepository.save(pessoaDb);
+                if (pessoaDb instanceof Aluno) {
+                    planoAlunoRepository.findAllByAlunoIdAndAtivoTrue(id).forEach(matricula -> {
+                        matricula.setAtivo(false);
+                        planoAlunoRepository.save(matricula);
+                    });
+                    java.util.Set<Long> fichasInativadas = new java.util.HashSet<>();
+                    fichaTreinoRepository.findByAlunoIdAndAtivoTrue(id).forEach(ficha -> {
+                        ficha.setAtivo(false);
+                        fichaTreinoRepository.save(ficha);
+                        if (ficha.getId() != null) fichasInativadas.add(ficha.getId());
+                    });
+                    programacaoSemanalRepository.findByAlunoId(id).ifPresent(programacao -> {
+                        programacao.getDias().stream()
+                                .filter(dia -> dia.getFichaTreino() != null
+                                        && fichasInativadas.contains(dia.getFichaTreino().getId()))
+                                .forEach(dia -> dia.setFichaTreino(null));
+                        programacaoSemanalRepository.save(programacao);
+                    });
+                }
                 usuarioRepository.findByPessoaId(id).ifPresent(usuario -> {
                     usuario.setAtivo(false);
                     usuarioRepository.save(usuario);

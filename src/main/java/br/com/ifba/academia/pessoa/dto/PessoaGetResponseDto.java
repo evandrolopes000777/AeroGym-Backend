@@ -1,5 +1,6 @@
 package br.com.ifba.academia.pessoa.dto;
 
+import br.com.ifba.academia.pessoa.entity.TipoPessoa;
 import java.time.LocalDate;
 import lombok.Data;
 
@@ -11,5 +12,5 @@ public class PessoaGetResponseDto {
     private String telefone;
     private LocalDate dataNascimento;
     private Boolean ativo;
-    private Boolean isAdministrador;
+    private TipoPessoa tipoPessoa;
 }
