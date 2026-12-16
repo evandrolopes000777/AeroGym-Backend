@@ -72,6 +72,7 @@ public class PlanoAlunoRestController {
     @GetMapping("/{id}")
     public PlanoAlunoGetResponseDto findById(@PathVariable Long id,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
+        sessaoAutenticacaoService.exigirSessaoValida(autorizacao);
         PlanoAluno planoAluno = planoAlunoService.findById(id);
         sessaoAutenticacaoService.exigirAcessoAoAluno(autorizacao, planoAluno.getAluno().getId());
         return objectMapperUtil.map(planoAluno, PlanoAlunoGetResponseDto.class);

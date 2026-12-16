@@ -84,6 +84,7 @@ public class PagamentoRestController {
     @GetMapping("/{id}")
     public PagamentoGetResponseDto findById(@PathVariable Long id,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
+        sessaoAutenticacaoService.exigirSessaoValida(autorizacao);
         Pagamento pagamento = pagamentoService.findById(id);
         sessaoAutenticacaoService.exigirAcessoAoAluno(autorizacao, pagamento.getAluno().getId());
         return objectMapperUtil.map(pagamento, PagamentoGetResponseDto.class);

@@ -24,6 +24,7 @@ import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -55,6 +56,7 @@ public class FichaTreinoRestController {
     }
 
     @GetMapping
+    @Transactional(readOnly = true)
     public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
@@ -66,6 +68,7 @@ public class FichaTreinoRestController {
     }
 
     @GetMapping("/aluno/{alunoId}")
+    @Transactional(readOnly = true)
     public List<FichaTreinoGetResponseDto> findByAlunoId(@PathVariable Long alunoId,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAcessoAoAluno(autorizacao, alunoId);
@@ -73,6 +76,7 @@ public class FichaTreinoRestController {
     }
 
     @GetMapping("/aluno/{alunoId}/atual")
+    @Transactional(readOnly = true)
     public FichaTreinoGetResponseDto buscarFichaAtual(@PathVariable Long alunoId,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAcessoAoAluno(autorizacao, alunoId);
@@ -80,8 +84,10 @@ public class FichaTreinoRestController {
     }
 
     @GetMapping("/{id}")
+    @Transactional(readOnly = true)
     public FichaTreinoGetResponseDto findById(@PathVariable Long id,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
+        sessaoAutenticacaoService.exigirSessaoValida(autorizacao);
         FichaTreino ficha = fichaTreinoService.findById(id);
         sessaoAutenticacaoService.exigirAcessoAoAluno(autorizacao, ficha.getAluno().getId());
         return objectMapperUtil.map(ficha, FichaTreinoGetResponseDto.class);
