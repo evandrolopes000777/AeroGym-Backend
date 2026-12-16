@@ -3,6 +3,7 @@ package br.com.ifba.academia.planoaluno.controller;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.academia.infrastructure.pagination.PaginacaoUtil;
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
+import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.plano.entity.Plano;
@@ -12,17 +13,13 @@ import br.com.ifba.academia.planoaluno.dto.PlanoAlunoPostRequestDto;
 import br.com.ifba.academia.planoaluno.dto.PlanoAlunoPutRequestDto;
 import br.com.ifba.academia.planoaluno.entity.PlanoAluno;
 import br.com.ifba.academia.planoaluno.service.PlanoAlunoIService;
-import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
-import br.com.ifba.academia.usuario.service.UsuarioIService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import java.util.Objects;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,7 +31,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/planos-alunos")
@@ -42,17 +38,15 @@ public class PlanoAlunoRestController {
     private final PlanoAlunoIService planoAlunoService;
     private final PessoaIService pessoaService;
     private final PlanoIService planoService;
-    private final UsuarioIService usuarioService;
     private final ObjectMapperUtil objectMapperUtil;
     private final SessaoAutenticacaoService sessaoAutenticacaoService;
 
     public PlanoAlunoRestController(PlanoAlunoIService planoAlunoService, PessoaIService pessoaService,
-            PlanoIService planoService, UsuarioIService usuarioService, ObjectMapperUtil objectMapperUtil,
+            PlanoIService planoService, ObjectMapperUtil objectMapperUtil,
             SessaoAutenticacaoService sessaoAutenticacaoService) {
         this.planoAlunoService = planoAlunoService;
         this.pessoaService = pessoaService;
         this.planoService = planoService;
-        this.usuarioService = usuarioService;
         this.objectMapperUtil = objectMapperUtil;
         this.sessaoAutenticacaoService = sessaoAutenticacaoService;
     }
@@ -71,7 +65,7 @@ public class PlanoAlunoRestController {
     @GetMapping("/aluno/{alunoId}")
     public List<PlanoAlunoGetResponseDto> findByAlunoId(@PathVariable Long alunoId,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        exigirAcessoAoAluno(autorizacao, alunoId);
+        sessaoAutenticacaoService.exigirAcessoAoAluno(autorizacao, alunoId);
         return objectMapperUtil.mapAll(planoAlunoService.findByAlunoId(alunoId), PlanoAlunoGetResponseDto.class);
     }
 
@@ -79,7 +73,7 @@ public class PlanoAlunoRestController {
     public PlanoAlunoGetResponseDto findById(@PathVariable Long id,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         PlanoAluno planoAluno = planoAlunoService.findById(id);
-        exigirAcessoAoAluno(autorizacao, planoAluno.getAluno().getId());
+        sessaoAutenticacaoService.exigirAcessoAoAluno(autorizacao, planoAluno.getAluno().getId());
         return objectMapperUtil.map(planoAluno, PlanoAlunoGetResponseDto.class);
     }
 
@@ -117,7 +111,10 @@ public class PlanoAlunoRestController {
 
     private void associarReferencias(Long alunoId, Long planoId, PlanoAluno planoAluno) {
         if (alunoId != null) {
-            Pessoa aluno = pessoaService.findById(alunoId);
+            Pessoa pessoa = pessoaService.findById(alunoId);
+            if (!(pessoa instanceof Aluno aluno)) {
+                throw new BusinessException("A matrícula deve pertencer a uma pessoa do tipo aluno.");
+            }
             planoAluno.setAluno(aluno);
         }
         if (planoId != null) {
@@ -132,13 +129,4 @@ public class PlanoAlunoRestController {
         }
     }
 
-    private void exigirAcessoAoAluno(String autorizacao, Long alunoId) {
-        if (sessaoAutenticacaoService.ehAdministrador(autorizacao)) {
-            return;
-        }
-        Usuario usuario = usuarioService.findById(sessaoAutenticacaoService.obterUsuarioId(autorizacao));
-        if (usuario.getPessoa() == null || !Objects.equals(usuario.getPessoa().getId(), alunoId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso restrito aos próprios dados.");
-        }
-    }
 }

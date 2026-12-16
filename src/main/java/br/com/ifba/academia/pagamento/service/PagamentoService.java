@@ -1,110 +1,88 @@
 package br.com.ifba.academia.pagamento.service;
 
-import br.com.ifba.academia.pagamento.entity.Pagamento;
-import br.com.ifba.academia.pagamento.repository.PagamentoRepository;
+import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.stereotype.Service;
+import br.com.ifba.academia.pagamento.entity.Pagamento;
+import br.com.ifba.academia.pagamento.repository.PagamentoRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PagamentoService implements PagamentoIService {
-
     @Autowired
     private PagamentoRepository pagamentoRepository;
 
     @Override
     @Transactional
     public Pagamento save(Pagamento pagamento) {
-        if (pagamento == null) {
-            throw new IllegalArgumentException("Os dados do pagamento nao podem ser nulos");
+        if (pagamento == null) throw new BusinessException("Os dados do pagamento são obrigatórios.");
+        if (pagamento.getId() != null) throw new BusinessException("O ID deve ser nulo para registrar um pagamento.");
+        if (pagamento.getPlanoAluno() == null || pagamento.getPlanoAluno().getId() == null) {
+            throw new BusinessException("A matrícula é obrigatória para registrar um pagamento.");
         }
-        if (pagamento.getId() != null) {
-            throw new IllegalArgumentException("Nao e permitido informar um ID para um novo pagamento");
+        if (!Boolean.TRUE.equals(pagamento.getPlanoAluno().getAtivo())) {
+            throw new ConflictException("Não é possível registrar pagamento para uma matrícula inativa.");
         }
-        if (pagamento.getAluno() == null || pagamento.getAluno().getId() == null) {
-            throw new IllegalArgumentException("O aluno e obrigatorio para registrar a transacao");
+        if (!Boolean.TRUE.equals(pagamento.getPlanoAluno().getAluno().getAtivo())) {
+            throw new ConflictException("Não é possível registrar pagamento para um aluno inativo.");
         }
-        if (!Boolean.TRUE.equals(pagamento.getAluno().getAtivo())) {
-            throw new IllegalArgumentException("Não é possível registrar pagamento para uma pessoa inativa.");
+        if (!Boolean.TRUE.equals(pagamento.getPlanoAluno().getPlano().getAtivo())) {
+            throw new ConflictException("Não é possível registrar pagamento para um plano inativo.");
         }
-        if (pagamento.getPlano() != null && !Boolean.TRUE.equals(pagamento.getPlano().getAtivo())) {
-            throw new IllegalArgumentException("Não é possível registrar pagamento para um plano inativo.");
+        validarValor(pagamento.getValor());
+        if (pagamento.getFormaPagamento() == null) throw new BusinessException("A forma de pagamento é obrigatória.");
+        if (pagamento.getDataPagamento() == null) pagamento.setDataPagamento(LocalDate.now());
+        if (pagamento.getDataPagamento().isBefore(pagamento.getPlanoAluno().getDataInicio())
+                || pagamento.getDataPagamento().isAfter(pagamento.getPlanoAluno().getDataVencimento())) {
+            throw new ConflictException("A data do pagamento deve pertencer ao período da matrícula.");
         }
-        if (pagamento.getValor() == null || pagamento.getValor().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("O valor do pagamento deve ser maior que zero");
-        }
-        if (pagamento.getFormaPagamento() == null || pagamento.getFormaPagamento().trim().isEmpty()) {
-            throw new IllegalArgumentException("A forma de pagamento (Dinheiro, PIX, Cartao) e obrigatoria");
-        }
-
-        if (pagamento.getDataPagamento() == null) {
-            pagamento.setDataPagamento(LocalDate.now());
-        }
-        
         pagamento.setAtivo(true);
         return pagamentoRepository.save(pagamento);
     }
 
     @Override
     @Transactional
-    public Pagamento update(Pagamento pagamento) {
-        if (pagamento == null) {
-            throw new IllegalArgumentException("Os dados do pagamento nao podem ser nulos para atualizacao");
+    public Pagamento update(Pagamento dadosAtualizados) {
+        if (dadosAtualizados == null || dadosAtualizados.getId() == null) {
+            throw new BusinessException("O ID é obrigatório para atualizar o pagamento.");
         }
-        if (pagamento.getId() == null) {
-            throw new IllegalArgumentException("O ID do pagamento e obrigatorio para realizar alteracoes");
-        }
-        
-        Pagamento pagamentoDb = pagamentoRepository.findById(pagamento.getId())
+        Pagamento pagamento = pagamentoRepository.findById(dadosAtualizados.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Pagamento não encontrado."));
-
-        if (!pagamentoDb.getAtivo()) {
-            throw new ConflictException("Não é permitido alterar um pagamento que já foi cancelado.");
+        if (!Boolean.TRUE.equals(pagamento.getAtivo())) {
+            throw new ConflictException("Não é permitido alterar um pagamento estornado.");
         }
-
-        if (pagamento.getValor() == null || pagamento.getValor().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("O valor atualizado deve ser maior que zero");
+        validarValor(dadosAtualizados.getValor());
+        if (dadosAtualizados.getFormaPagamento() == null) {
+            throw new BusinessException("A forma de pagamento é obrigatória.");
         }
-        if (pagamento.getFormaPagamento() == null || pagamento.getFormaPagamento().trim().isEmpty()) {
-            throw new IllegalArgumentException("A forma de pagamento e obrigatoria");
-        }
-
-        pagamentoDb.setValor(pagamento.getValor());
-        pagamentoDb.setFormaPagamento(pagamento.getFormaPagamento());
-
-        return pagamentoRepository.save(pagamentoDb);
+        pagamento.setValor(dadosAtualizados.getValor());
+        pagamento.setFormaPagamento(dadosAtualizados.getFormaPagamento());
+        return pagamentoRepository.save(pagamento);
     }
 
     @Override
     @Transactional
     public void delete(Long id) {
-        if (id == null) {
-            throw new IllegalArgumentException("O ID nao pode ser nulo para estornar um pagamento");
+        if (id == null) throw new BusinessException("O ID é obrigatório para estornar um pagamento.");
+        Pagamento pagamento = pagamentoRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Pagamento não encontrado."));
+        if (!Boolean.TRUE.equals(pagamento.getAtivo())) {
+            throw new ConflictException("Este pagamento já está estornado ou inativo.");
         }
-
-        Pagamento pagamentoDb = pagamentoRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Pagamento não encontrado com o ID informado."));
-
-        if (!pagamentoDb.getAtivo()) {
-            throw new ConflictException("Esta transação já consta como estornada ou inativa.");
-        }
-
-        pagamentoDb.setAtivo(false);
-        pagamentoRepository.save(pagamentoDb);
+        pagamento.setAtivo(false);
+        pagamentoRepository.save(pagamento);
     }
 
     @Override
     public Pagamento findById(Long id) {
-        if (id == null) {
-            throw new IllegalArgumentException("Informe um ID valido para buscar o pagamento");
-        }
+        if (id == null) throw new BusinessException("Informe um ID válido para buscar o pagamento.");
         return pagamentoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Pagamento não localizado."));
     }
@@ -131,17 +109,23 @@ public class PagamentoService implements PagamentoIService {
 
     @Override
     public List<Pagamento> findByAlunoId(Long alunoId) {
-        if (alunoId == null) {
-            throw new IllegalArgumentException("O ID do aluno e obrigatorio para listar os pagamentos");
-        }
-        return pagamentoRepository.findByAlunoIdAndAtivoTrue(alunoId);
+        validarAlunoId(alunoId);
+        return pagamentoRepository.findByPlanoAluno_Aluno_IdAndAtivoTrue(alunoId);
     }
 
     @Override
     public List<Pagamento> findByAlunoIdIncluindoInativos(Long alunoId) {
-        if (alunoId == null) {
-            throw new IllegalArgumentException("O ID do aluno e obrigatorio para listar os pagamentos");
+        validarAlunoId(alunoId);
+        return pagamentoRepository.findByPlanoAluno_Aluno_Id(alunoId);
+    }
+
+    private void validarAlunoId(Long alunoId) {
+        if (alunoId == null) throw new BusinessException("O ID do aluno é obrigatório para listar os pagamentos.");
+    }
+
+    private void validarValor(BigDecimal valor) {
+        if (valor == null || valor.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException("O valor do pagamento deve ser maior que zero.");
         }
-        return pagamentoRepository.findByAlunoId(alunoId);
     }
 }

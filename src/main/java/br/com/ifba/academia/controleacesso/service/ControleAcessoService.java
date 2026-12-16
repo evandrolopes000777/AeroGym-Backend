@@ -2,12 +2,13 @@ package br.com.ifba.academia.controleacesso.service;
 
 import br.com.ifba.academia.pagamento.entity.Pagamento;
 import br.com.ifba.academia.pagamento.repository.PagamentoRepository;
+import br.com.ifba.academia.infrastructure.exception.BusinessException;
+import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.repository.PessoaRepository;
 import br.com.ifba.academia.planoaluno.entity.PlanoAluno;
 import br.com.ifba.academia.planoaluno.repository.PlanoAlunoRepository;
 import java.math.BigDecimal;
-import java.util.Objects;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -30,11 +31,11 @@ public class ControleAcessoService implements ControleAcessoIService {
     @Override
     public String validarAcesso(Long alunoId) {
         if (alunoId == null) {
-            throw new IllegalArgumentException("O ID do aluno e obrigatorio para verificar a liberacao da catraca.");
+            throw new BusinessException("O ID do aluno é obrigatório para verificar a liberação da catraca.");
         }
 
-        Pessoa aluno = pessoaRepository.findById(alunoId).orElse(null);
-        if (aluno == null || !Boolean.TRUE.equals(aluno.getAtivo())) {
+        Pessoa pessoa = pessoaRepository.findById(alunoId).orElse(null);
+        if (!(pessoa instanceof Aluno aluno) || !Boolean.TRUE.equals(aluno.getAtivo())) {
             return "ACESSO NEGADO: Cadastro do aluno inativo ou inexistente.";
         }
 
@@ -46,21 +47,21 @@ public class ControleAcessoService implements ControleAcessoIService {
 
         PlanoAluno planoAluno = planoAtivoOpt.get();
 
+        if (LocalDate.now().isBefore(planoAluno.getDataInicio())) {
+            return "ACESSO NEGADO: O plano atual do aluno ainda não começou.";
+        }
+
         if (LocalDate.now().isAfter(planoAluno.getDataVencimento())) {
             return "ACESSO NEGADO: O plano atual do aluno encontra-se vencido.";
         }
 
-        List<Pagamento> pagamentos = pagamentoRepository.findByAlunoIdAndAtivoTrue(alunoId);
+        List<Pagamento> pagamentos = pagamentoRepository.findByPlanoAlunoIdAndAtivoTrue(planoAluno.getId());
 
         if (pagamentos.isEmpty()) {
             return "ACESSO NEGADO: Pendencia financeira. Nenhum pagamento registrado para este aluno.";
         }
 
         BigDecimal totalPagoNoPlano = pagamentos.stream()
-                .filter(pagamento -> pagamento.getDataPagamento() != null
-                        && !pagamento.getDataPagamento().isBefore(planoAluno.getDataInicio()))
-                .filter(pagamento -> pagamento.getPlano() == null
-                        || Objects.equals(pagamento.getPlano().getId(), planoAluno.getPlano().getId()))
                 .map(Pagamento::getValor)
                 .filter(valor -> valor != null)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);

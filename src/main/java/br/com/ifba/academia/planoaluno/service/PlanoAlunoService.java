@@ -1,132 +1,147 @@
 package br.com.ifba.academia.planoaluno.service;
 
-import br.com.ifba.academia.planoaluno.entity.PlanoAluno;
-import br.com.ifba.academia.planoaluno.repository.PlanoAlunoRepository;
+import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.stereotype.Service;
+import br.com.ifba.academia.pagamento.repository.PagamentoRepository;
+import br.com.ifba.academia.pessoa.repository.PessoaRepository;
+import br.com.ifba.academia.planoaluno.entity.PlanoAluno;
+import br.com.ifba.academia.planoaluno.repository.PlanoAlunoRepository;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PlanoAlunoService implements PlanoAlunoIService {
-
     @Autowired
     private PlanoAlunoRepository planoAlunoRepository;
+
+    @Autowired
+    private PessoaRepository pessoaRepository;
+
+    @Autowired
+    private PagamentoRepository pagamentoRepository;
 
     @Override
     @Transactional
     public PlanoAluno save(PlanoAluno planoAluno) {
-        if (planoAluno == null) {
-            throw new IllegalArgumentException("Os dados nao podem ser nulos.");
-        }
-        if (planoAluno.getId() != null) {
-            throw new IllegalArgumentException("o ID deve ser nulo.");
-        }
-        if (planoAluno.getAluno() == null || planoAluno.getAluno().getId() == null) {
-            throw new IllegalArgumentException("O aluno e estritamente obrigatorio para realizar o vinculo.");
-        }
-        if (planoAluno.getPlano() == null || planoAluno.getPlano().getId() == null) {
-            throw new IllegalArgumentException("O plano da academia deve ser selecionado para o vinculo.");
+        if (planoAluno == null) throw new BusinessException("Os dados da matrícula são obrigatórios.");
+        if (planoAluno.getId() != null) throw new BusinessException("O ID deve ser nulo para criar uma matrícula.");
+        validarReferencias(planoAluno);
+        Long alunoId = planoAluno.getAluno().getId();
+        if (pessoaRepository.bloquearPorId(alunoId) == null) {
+            throw new ResourceNotFoundException("Aluno não encontrado.");
         }
         if (!Boolean.TRUE.equals(planoAluno.getAluno().getAtivo())) {
-            throw new ConflictException("Não é possível matricular uma pessoa inativa.");
+            throw new ConflictException("Não é possível matricular um aluno inativo.");
         }
         if (!Boolean.TRUE.equals(planoAluno.getPlano().getAtivo())) {
             throw new ConflictException("Não é possível vincular um plano inativo.");
         }
-
-        Optional<PlanoAluno> planoAtivo = planoAlunoRepository.findByAlunoIdAndAtivoTrue(planoAluno.getAluno().getId());
-        if (planoAtivo.isPresent()) {
-            throw new ConflictException("Este aluno já possui um plano ativo. Aguarde o vencimento ou cancele o atual.");
+        if (planoAlunoRepository.findByAlunoIdAndAtivoTrue(alunoId).isPresent()) {
+            throw new ConflictException("Este aluno já possui uma matrícula ativa.");
         }
 
-        if (planoAluno.getDataInicio() == null) {
-            planoAluno.setDataInicio(LocalDate.now());
-        }
-
-        if (planoAluno.getPlano().getDuracaoDias() == null || planoAluno.getPlano().getDuracaoDias() <= 0) {
-            throw new IllegalArgumentException("O plano selecionado possui uma duracao invalida.");
-        }
-
-        planoAluno.setDataVencimento(planoAluno.getDataInicio().plusDays(planoAluno.getPlano().getDuracaoDias()));
+        if (planoAluno.getDataInicio() == null) planoAluno.setDataInicio(LocalDate.now());
+        int duracao = obterDuracao(planoAluno);
+        planoAluno.setDataVencimento(planoAluno.getDataInicio().plusDays(duracao));
         planoAluno.setAtivo(true);
-        
         return planoAlunoRepository.save(planoAluno);
     }
 
     @Override
     @Transactional
-    public PlanoAluno update(PlanoAluno planoAluno) {
-        if (planoAluno == null) {
-            throw new IllegalArgumentException("Nenhum dado informado para a atualizacao");
+    public PlanoAluno update(PlanoAluno dadosAtualizados) {
+        if (dadosAtualizados == null || dadosAtualizados.getId() == null) {
+            throw new BusinessException("O ID é obrigatório para atualizar a matrícula.");
         }
-        if (planoAluno.getId() == null) {
-            throw new IllegalArgumentException("O ID e obrigatorio para qualquer atualizacao.");
-        }
-        if (planoAluno.getAluno() == null || planoAluno.getPlano() == null) {
-            throw new IllegalArgumentException("Para atualizar, os objetos de Aluno e Plano nao podem ser removidos.");
-        }
-        PlanoAluno atual = planoAlunoRepository.findById(planoAluno.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Registro de plano não encontrado no banco de dados."));
+        validarReferencias(dadosAtualizados);
+        PlanoAluno atual = planoAlunoRepository.findById(dadosAtualizados.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Matrícula não encontrada."));
+        pessoaRepository.bloquearPorId(atual.getAluno().getId());
         if (!Boolean.TRUE.equals(atual.getAtivo())) {
             throw new ConflictException("Não é permitido editar uma matrícula cancelada.");
         }
-        if (!Boolean.TRUE.equals(planoAluno.getAluno().getAtivo())) {
-            throw new ConflictException("Não é possível matricular uma pessoa inativa.");
+        if (!java.util.Objects.equals(atual.getAluno().getId(), dadosAtualizados.getAluno().getId())) {
+            throw new ConflictException("Uma matrícula não pode ser transferida para outro aluno.");
         }
-        if (!Boolean.TRUE.equals(planoAluno.getPlano().getAtivo())) {
-            throw new ConflictException("Não é possível vincular um plano inativo.");
+        if (pagamentoRepository.existsByPlanoAlunoId(atual.getId())
+                && !java.util.Objects.equals(atual.getPlano().getId(), dadosAtualizados.getPlano().getId())) {
+            throw new ConflictException("Não é possível trocar o plano de uma matrícula que já possui pagamentos.");
         }
         if (planoAlunoRepository.existsByAlunoIdAndAtivoTrueAndIdNot(
-                planoAluno.getAluno().getId(), planoAluno.getId())) {
-            throw new ConflictException("Este aluno já possui outro plano ativo.");
+                dadosAtualizados.getAluno().getId(), dadosAtualizados.getId())) {
+            throw new ConflictException("Este aluno já possui outra matrícula ativa.");
         }
-        if (planoAluno.getDataInicio() == null) {
-            throw new IllegalArgumentException("A data de início é obrigatória.");
+        if (!Boolean.TRUE.equals(dadosAtualizados.getAluno().getAtivo())) {
+            throw new ConflictException("Não é possível matricular um aluno inativo.");
         }
-        Integer duracao = planoAluno.getPlano().getDuracaoDias();
-        if (duracao == null || duracao <= 0) {
-            throw new IllegalArgumentException("O plano selecionado possui uma duração inválida.");
+        if (!Boolean.TRUE.equals(dadosAtualizados.getPlano().getAtivo())) {
+            throw new ConflictException("Não é possível vincular um plano inativo.");
         }
-
-        atual.setAluno(planoAluno.getAluno());
-        atual.setPlano(planoAluno.getPlano());
-        atual.setDataInicio(planoAluno.getDataInicio());
-        atual.setDataVencimento(planoAluno.getDataInicio().plusDays(duracao));
+        if (dadosAtualizados.getDataInicio() == null) {
+            throw new BusinessException("A data de início é obrigatória.");
+        }
+        atual.setPlano(dadosAtualizados.getPlano());
+        atual.setDataInicio(dadosAtualizados.getDataInicio());
+        atual.setDataVencimento(dadosAtualizados.getDataInicio().plusDays(obterDuracao(dadosAtualizados)));
         return planoAlunoRepository.save(atual);
     }
 
     @Override
     @Transactional
+    public PlanoAluno criarCicloRenovado(Long id, LocalDate dataPagamento) {
+        if (id == null || dataPagamento == null) {
+            throw new BusinessException("A matrícula e a data de pagamento são obrigatórias para renovar.");
+        }
+        PlanoAluno atual = planoAlunoRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Matrícula não encontrada."));
+        pessoaRepository.bloquearPorId(atual.getAluno().getId());
+        if (!Boolean.TRUE.equals(atual.getAtivo())) {
+            throw new ConflictException("Não é possível renovar uma matrícula inativa.");
+        }
+        if (!Boolean.TRUE.equals(atual.getAluno().getAtivo())
+                || !Boolean.TRUE.equals(atual.getPlano().getAtivo())) {
+            throw new ConflictException("Não é possível renovar uma matrícula de aluno ou plano inativo.");
+        }
+
+        LocalDate vencimentoAnterior = atual.getDataVencimento();
+        LocalDate base = vencimentoAnterior.isAfter(dataPagamento) ? vencimentoAnterior : dataPagamento;
+        PlanoAluno novoCiclo = new PlanoAluno();
+        novoCiclo.setAluno(atual.getAluno());
+        novoCiclo.setPlano(atual.getPlano());
+        novoCiclo.setDataInicio(dataPagamento);
+        novoCiclo.setDataVencimento(base.plusDays(obterDuracao(atual)));
+        novoCiclo.setAtivo(true);
+
+        atual.setAtivo(false);
+        planoAlunoRepository.saveAndFlush(atual);
+        return planoAlunoRepository.save(novoCiclo);
+    }
+
+    @Override
+    @Transactional
     public void delete(Long id) {
-        if (id == null) {
-            throw new IllegalArgumentException("O ID nao pode estar nulo para cancelar um plano.");
+        if (id == null) throw new BusinessException("O ID é obrigatório para cancelar uma matrícula.");
+        PlanoAluno matricula = planoAlunoRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Matrícula não encontrada."));
+        if (!Boolean.TRUE.equals(matricula.getAtivo())) {
+            throw new ConflictException("Esta matrícula já está cancelada ou inativa.");
         }
-        
-        PlanoAluno planoAlunoDb = planoAlunoRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Vínculo de plano inexistente."));
-
-        if (!planoAlunoDb.getAtivo()) {
-            throw new ConflictException("O plano selecionado já está cancelado ou inativo.");
-        }
-
-        planoAlunoDb.setAtivo(false);
-        planoAlunoRepository.save(planoAlunoDb);
+        pessoaRepository.bloquearPorId(matricula.getAluno().getId());
+        matricula.setAtivo(false);
+        planoAlunoRepository.save(matricula);
     }
 
     @Override
     public PlanoAluno findById(Long id) {
-        if (id == null) {
-            throw new IllegalArgumentException("informe um ID valido.");
-        }
+        if (id == null) throw new BusinessException("O ID é obrigatório.");
         return planoAlunoRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Nenhum plano foi localizado para este ID."));
+                .orElseThrow(() -> new ResourceNotFoundException("Matrícula não encontrada."));
     }
 
     @Override
@@ -141,9 +156,27 @@ public class PlanoAlunoService implements PlanoAlunoIService {
 
     @Override
     public List<PlanoAluno> findByAlunoId(Long alunoId) {
-        if (alunoId == null) {
-            throw new IllegalArgumentException("O ID do aluno é obrigatório para listar seus planos.");
-        }
+        if (alunoId == null) throw new BusinessException("O ID do aluno é obrigatório para listar suas matrículas.");
         return planoAlunoRepository.findAllByAlunoIdAndAtivoTrue(alunoId);
+    }
+
+    private void validarReferencias(PlanoAluno matricula) {
+        if (matricula.getAluno() == null || matricula.getAluno().getId() == null) {
+            throw new BusinessException("O aluno é obrigatório para criar uma matrícula.");
+        }
+        if (matricula.getPlano() == null || matricula.getPlano().getId() == null) {
+            throw new BusinessException("O plano é obrigatório para criar uma matrícula.");
+        }
+        if (matricula.getPlano().getDuracaoDias() == null || matricula.getPlano().getDuracaoDias() <= 0) {
+            throw new BusinessException("O plano selecionado possui duração inválida.");
+        }
+    }
+
+    private int obterDuracao(PlanoAluno matricula) {
+        Integer duracao = matricula.getPlano().getDuracaoDias();
+        if (duracao == null || duracao <= 0) {
+            throw new BusinessException("O plano selecionado possui duração inválida.");
+        }
+        return duracao;
     }
 }

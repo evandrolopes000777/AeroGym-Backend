@@ -20,4 +20,6 @@ public interface PlanoAlunoRepository extends JpaRepository<PlanoAluno, Long> {
     List<PlanoAluno> findByAtivoTrue();
 
     Page<PlanoAluno> findByAtivoTrue(Pageable pageable);
+
+    List<PlanoAluno> findAllByAlunoId(Long alunoId);
 }

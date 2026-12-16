@@ -4,6 +4,7 @@ import br.com.ifba.academia.planoaluno.entity.PlanoAluno;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import java.time.LocalDate;
 
 public interface PlanoAlunoIService {
     
@@ -20,5 +21,7 @@ public interface PlanoAlunoIService {
     PlanoAluno save(PlanoAluno planoAluno);
     
     PlanoAluno update(PlanoAluno planoAluno);
+
+    PlanoAluno criarCicloRenovado(Long id, LocalDate dataPagamento);
     
 }

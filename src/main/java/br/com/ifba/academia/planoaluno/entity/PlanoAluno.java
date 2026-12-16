@@ -1,7 +1,7 @@
 package br.com.ifba.academia.planoaluno.entity;
 
 import br.com.ifba.academia.infrastructure.entity.PersistenceEntity;
-import br.com.ifba.academia.pessoa.entity.Pessoa;
+import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.plano.entity.Plano;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,21 +10,20 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Entity
 @Table(name = "planos_alunos")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
-@AllArgsConstructor
-@EqualsAndHashCode(callSuper = false)
 public class PlanoAluno extends PersistenceEntity {
 
-    @ManyToOne
+    @ManyToOne(optional = false)
     @JoinColumn(name = "aluno_id", nullable = false)
-    private Pessoa aluno;
+    private Aluno aluno;
 
     @ManyToOne
     @JoinColumn(name = "plano_id", nullable = false)
