@@ -10,6 +10,7 @@ import br.com.ifba.academia.pessoa.entity.Administrador;
 import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
+import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.pessoa.service.ViaCepService;
 import jakarta.validation.Valid;
@@ -104,6 +105,9 @@ public class PessoaRestController {
     public ResponseEntity<Void> delete(@PathVariable Long id,
             @RequestHeader(value = "Authorization", required = false) String autorizacao) {
         sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+        if (id.equals(sessaoAutenticacaoService.obterPessoaId(autorizacao))) {
+            throw new ConflictException("Não é possível desativar a própria pessoa administradora.");
+        }
         pessoaService.delete(id);
         return ResponseEntity.noContent().build();
     }

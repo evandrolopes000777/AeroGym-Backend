@@ -8,8 +8,12 @@ import br.com.ifba.academia.usuario.repository.SessaoAutenticacaoRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,15 +22,26 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class SessaoAutenticacaoService {
     private final SessaoAutenticacaoRepository sessoes;
+    private final Duration duracaoSessao;
+
+    @Autowired
+    public SessaoAutenticacaoService(SessaoAutenticacaoRepository sessoes,
+            @Value("${aerogym.session.ttl:PT12H}") Duration duracaoSessao) {
+        this.sessoes = sessoes;
+        if (duracaoSessao.isZero() || duracaoSessao.isNegative()) {
+            throw new IllegalArgumentException("O prazo de validade da sessão deve ser positivo.");
+        }
+        this.duracaoSessao = duracaoSessao;
+    }
 
     public SessaoAutenticacaoService(SessaoAutenticacaoRepository sessoes) {
-        this.sessoes = sessoes;
+        this(sessoes, Duration.ofHours(12));
     }
 
     @Transactional
     public String criar(Usuario usuario) {
         String token = UUID.randomUUID().toString();
-        sessoes.save(new SessaoAutenticacao(hashToken(token), usuario));
+        sessoes.save(new SessaoAutenticacao(hashToken(token), usuario, Instant.now().plus(duracaoSessao)));
         return token;
     }
 
@@ -46,6 +61,11 @@ public class SessaoAutenticacaoService {
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public Long obterUsuarioId(String authorization) {
         return obterSessao(authorization).usuarioId();
+    }
+
+    @Transactional(noRollbackFor = ResponseStatusException.class)
+    public Long obterPessoaId(String authorization) {
+        return obterSessao(authorization).pessoaId();
     }
 
     @Transactional(noRollbackFor = ResponseStatusException.class)
@@ -78,6 +98,10 @@ public class SessaoAutenticacaoService {
         String token = extrairToken(authorization);
         SessaoAutenticacao sessao = sessoes.findByTokenHash(hashToken(token))
                 .orElseThrow(() -> sessaoInvalida());
+        if (sessao.getExpiraEm() == null || !sessao.getExpiraEm().isAfter(Instant.now())) {
+            sessoes.delete(sessao);
+            throw sessaoInvalida();
+        }
         Usuario usuario = sessao.getUsuario();
         if (usuario == null || !Boolean.TRUE.equals(usuario.getAtivo())
                 || usuario.getPessoa() == null || !Boolean.TRUE.equals(usuario.getPessoa().getAtivo())) {
@@ -111,7 +135,7 @@ public class SessaoAutenticacaoService {
     }
 
     private ResponseStatusException sessaoInvalida() {
-        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão inválida. Faça login novamente.");
+        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão inválida. Autentique-se novamente.");
     }
 
     private record Sessao(Long usuarioId, PerfilUsuario perfil, Long pessoaId) { }

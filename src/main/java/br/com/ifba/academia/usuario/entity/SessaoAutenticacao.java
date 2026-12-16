@@ -28,9 +28,13 @@ public class SessaoAutenticacao extends PersistenceEntity {
     @Column(name = "criada_em", nullable = false)
     private Instant criadaEm;
 
-    public SessaoAutenticacao(String tokenHash, Usuario usuario) {
+    @Column(name = "expira_em")
+    private Instant expiraEm;
+
+    public SessaoAutenticacao(String tokenHash, Usuario usuario, Instant expiraEm) {
         this.tokenHash = tokenHash;
         this.usuario = usuario;
         this.criadaEm = Instant.now();
+        this.expiraEm = expiraEm;
     }
 }
