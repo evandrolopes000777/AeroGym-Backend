@@ -3,3 +3,5 @@
 target
 documentos
 src/test
+.env
+.env.*

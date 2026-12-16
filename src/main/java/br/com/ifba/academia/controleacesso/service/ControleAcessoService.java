@@ -38,21 +38,33 @@ public class ControleAcessoService implements ControleAcessoIService {
             return "ACESSO NEGADO: Cadastro do aluno inativo ou inexistente.";
         }
 
+        LocalDate hoje = LocalDate.now();
         List<PlanoAluno> planosAtivos = planoAlunoRepository.findAllByAlunoIdAndAtivoTrue(alunoId);
-        if (planosAtivos.isEmpty()) {
+        List<PlanoAluno> naoVencidos = planosAtivos.stream()
+                .filter(matricula -> matricula.getDataVencimento() != null
+                        && !matricula.getDataVencimento().isBefore(hoje))
+                .toList();
+
+        if (naoVencidos.isEmpty()) {
+            boolean possuiMatriculaVencida = planoAlunoRepository.findAllByAlunoId(alunoId).stream()
+                    .anyMatch(matricula -> matricula.getDataVencimento() != null
+                            && matricula.getDataVencimento().isBefore(hoje));
+            if (possuiMatriculaVencida || !planosAtivos.isEmpty()) {
+                return "ACESSO NEGADO: O plano atual do aluno encontra-se vencido.";
+            }
             return "ACESSO NEGADO: O aluno nao possui nenhum plano ativo vinculado na academia.";
         }
-        if (planosAtivos.size() > 1) {
+        if (naoVencidos.size() > 1) {
             return "ACESSO NEGADO: Foram encontradas matrículas ativas duplicadas; procure um administrador.";
         }
 
-        PlanoAluno planoAluno = planosAtivos.get(0);
+        PlanoAluno planoAluno = naoVencidos.get(0);
 
-        if (LocalDate.now().isBefore(planoAluno.getDataInicio())) {
+        if (hoje.isBefore(planoAluno.getDataInicio())) {
             return "ACESSO NEGADO: O plano atual do aluno ainda não começou.";
         }
 
-        if (LocalDate.now().isAfter(planoAluno.getDataVencimento())) {
+        if (hoje.isAfter(planoAluno.getDataVencimento())) {
             return "ACESSO NEGADO: O plano atual do aluno encontra-se vencido.";
         }
 
@@ -67,9 +79,10 @@ public class ControleAcessoService implements ControleAcessoIService {
                 .filter(valor -> valor != null)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        if (planoAluno.getPlano().getValor() == null
-                || totalPagoNoPlano.compareTo(planoAluno.getPlano().getValor()) < 0) {
-            return "ACESSO NEGADO: Pendência financeira. O total pago ainda não cobre o valor do plano atual.";
+        BigDecimal valorContratado = planoAluno.getValorContratado() != null
+                ? planoAluno.getValorContratado() : planoAluno.getPlano().getValor();
+        if (valorContratado == null || totalPagoNoPlano.compareTo(valorContratado) < 0) {
+            return "ACESSO NEGADO: Pendência financeira. O total pago ainda não cobre o valor contratado.";
         }
 
         return "ACESSO LIBERADO";

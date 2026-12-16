@@ -43,13 +43,16 @@ public class PlanoAlunoService implements PlanoAlunoIService {
         if (!Boolean.TRUE.equals(planoAluno.getPlano().getAtivo())) {
             throw new ConflictException("Não é possível vincular um plano inativo.");
         }
-        if (!planoAlunoRepository.findAllByAlunoIdAndAtivoTrue(alunoId).isEmpty()) {
+        List<PlanoAluno> matriculasDoAluno = planoAlunoRepository.findAllByAlunoIdAndAtivoTrue(alunoId);
+        encerrarMatriculasVencidas(matriculasDoAluno, LocalDate.now());
+        if (matriculasDoAluno.stream().anyMatch(matricula -> Boolean.TRUE.equals(matricula.getAtivo()))) {
             throw new ConflictException("Este aluno já possui uma matrícula ativa.");
         }
 
         if (planoAluno.getDataInicio() == null) planoAluno.setDataInicio(LocalDate.now());
         int duracao = obterDuracao(planoAluno);
         planoAluno.setDataVencimento(planoAluno.getDataInicio().plusDays(duracao));
+        planoAluno.setValorContratado(planoAluno.getPlano().getValor());
         planoAluno.setAtivo(true);
         return salvarComUnicidadeAtiva(planoAluno);
     }
@@ -64,6 +67,7 @@ public class PlanoAlunoService implements PlanoAlunoIService {
         PlanoAluno atual = planoAlunoRepository.findById(dadosAtualizados.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Matrícula não encontrada."));
         pessoaRepository.bloquearPorId(atual.getAluno().getId());
+        encerrarMatriculasVencidas(atual.getAluno().getId(), LocalDate.now());
         if (!Boolean.TRUE.equals(atual.getAtivo())) {
             throw new ConflictException("Não é permitido editar uma matrícula cancelada.");
         }
@@ -86,6 +90,11 @@ public class PlanoAlunoService implements PlanoAlunoIService {
         }
         if (dadosAtualizados.getDataInicio() == null) {
             throw new BusinessException("A data de início é obrigatória.");
+        }
+        boolean planoAlterado = !java.util.Objects.equals(
+                atual.getPlano().getId(), dadosAtualizados.getPlano().getId());
+        if (planoAlterado || atual.getValorContratado() == null) {
+            atual.setValorContratado(dadosAtualizados.getPlano().getValor());
         }
         atual.setPlano(dadosAtualizados.getPlano());
         atual.setDataInicio(dadosAtualizados.getDataInicio());
@@ -115,6 +124,7 @@ public class PlanoAlunoService implements PlanoAlunoIService {
         PlanoAluno novoCiclo = new PlanoAluno();
         novoCiclo.setAluno(atual.getAluno());
         novoCiclo.setPlano(atual.getPlano());
+        novoCiclo.setValorContratado(novoCiclo.getPlano().getValor());
         novoCiclo.setDataInicio(dataPagamento);
         novoCiclo.setDataVencimento(base.plusDays(obterDuracao(atual)));
         novoCiclo.setAtivo(true);
@@ -146,19 +156,61 @@ public class PlanoAlunoService implements PlanoAlunoIService {
     }
 
     @Override
+    @Transactional
     public List<PlanoAluno> findAll() {
+        encerrarMatriculasVencidas(LocalDate.now());
         return planoAlunoRepository.findByAtivoTrue();
     }
 
     @Override
+    @Transactional
     public Page<PlanoAluno> findAll(Pageable pageable) {
+        encerrarMatriculasVencidas(LocalDate.now());
         return planoAlunoRepository.findByAtivoTrue(pageable);
     }
 
     @Override
+    @Transactional
     public List<PlanoAluno> findByAlunoId(Long alunoId) {
         if (alunoId == null) throw new BusinessException("O ID do aluno é obrigatório para listar suas matrículas.");
-        return planoAlunoRepository.findAllByAlunoIdAndAtivoTrue(alunoId);
+        LocalDate hoje = LocalDate.now();
+        List<PlanoAluno> matriculas = planoAlunoRepository.findAllByAlunoId(alunoId);
+        encerrarMatriculasVencidas(matriculas, hoje);
+
+        List<PlanoAluno> vigentes = matriculas.stream()
+                .filter(matricula -> Boolean.TRUE.equals(matricula.getAtivo()))
+                .toList();
+        if (!vigentes.isEmpty()) return vigentes;
+
+        PlanoAluno ultimaVencida = null;
+        for (PlanoAluno matricula : matriculas) {
+            if (matricula.getDataVencimento() != null && matricula.getDataVencimento().isBefore(hoje)
+                    && (ultimaVencida == null
+                            || matricula.getDataVencimento().isAfter(ultimaVencida.getDataVencimento()))) {
+                ultimaVencida = matricula;
+            }
+        }
+        return ultimaVencida == null ? List.of() : List.of(ultimaVencida);
+    }
+
+    private void encerrarMatriculasVencidas(LocalDate hoje) {
+        encerrarMatriculasVencidas(
+                planoAlunoRepository.findByAtivoTrueAndDataVencimentoBefore(hoje), hoje);
+    }
+
+    private void encerrarMatriculasVencidas(Long alunoId, LocalDate hoje) {
+        encerrarMatriculasVencidas(
+                planoAlunoRepository.findAllByAlunoIdAndAtivoTrue(alunoId), hoje);
+    }
+
+    private void encerrarMatriculasVencidas(List<PlanoAluno> matriculas, LocalDate hoje) {
+        List<PlanoAluno> vencidas = matriculas.stream()
+                .filter(matricula -> Boolean.TRUE.equals(matricula.getAtivo())
+                        && matricula.getDataVencimento() != null
+                        && matricula.getDataVencimento().isBefore(hoje))
+                .toList();
+        vencidas.forEach(matricula -> matricula.setAtivo(false));
+        if (!vencidas.isEmpty()) planoAlunoRepository.saveAll(vencidas);
     }
 
     private void validarReferencias(PlanoAluno matricula) {

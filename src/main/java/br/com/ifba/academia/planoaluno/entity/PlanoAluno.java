@@ -8,6 +8,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -34,6 +35,9 @@ public class PlanoAluno extends PersistenceEntity {
 
     @Column(name = "data_vencimento", nullable = false)
     private LocalDate dataVencimento;
+
+    @Column(name = "valor_contratado", precision = 12, scale = 2)
+    private BigDecimal valorContratado;
 
     @Column(name = "ativo", nullable = false)
     private Boolean ativo = true;

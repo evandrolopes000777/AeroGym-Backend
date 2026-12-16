@@ -37,7 +37,9 @@ public class PagamentoComMatriculaService {
                 ? LocalDate.now() : pagamento.getDataPagamento();
         pagamento.setDataPagamento(dataPagamento);
 
-        List<PlanoAluno> matriculasAtivas = planoAlunoService.findByAlunoId(aluno.getId());
+        List<PlanoAluno> matriculasAtivas = planoAlunoService.findByAlunoId(aluno.getId()).stream()
+                .filter(matricula -> Boolean.TRUE.equals(matricula.getAtivo()))
+                .toList();
         if (matriculasAtivas.size() > 1) {
             throw new ConflictException("O aluno possui mais de uma matrícula ativa.");
         }
@@ -57,8 +59,9 @@ public class PagamentoComMatriculaService {
                         .map(Pagamento::getValor)
                         .filter(Objects::nonNull)
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
-                BigDecimal valorPlano = atual.getPlano().getValor();
-                if (valorPlano != null && totalPagoNoCiclo.compareTo(valorPlano) >= 0) {
+                BigDecimal valorContratado = atual.getValorContratado() != null
+                        ? atual.getValorContratado() : atual.getPlano().getValor();
+                if (valorContratado != null && totalPagoNoCiclo.compareTo(valorContratado) >= 0) {
                     matricula = planoAlunoService.criarCicloRenovado(atual.getId(), dataPagamento);
                 } else {
                     matricula = atual;
