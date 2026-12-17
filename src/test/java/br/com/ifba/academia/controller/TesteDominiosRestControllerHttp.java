@@ -40,9 +40,8 @@ import br.com.ifba.academia.planoaluno.controller.PlanoAlunoRestController;
 import br.com.ifba.academia.planoaluno.entity.PlanoAluno;
 import br.com.ifba.academia.planoaluno.service.PlanoAlunoIService;
 import br.com.ifba.academia.usuario.entity.Usuario;
-import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
-import br.com.ifba.academia.usuario.service.UsuarioIService;
 import java.util.List;
+import java.math.BigDecimal;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -71,9 +70,6 @@ class TesteDominiosRestControllerHttp {
     @Mock private PagamentoComMatriculaService pagamentoComMatriculaService;
     @Mock private FichaTreinoIService fichaTreinoService;
     @Mock private ControleAcessoIService controleAcessoService;
-    @Mock private UsuarioIService usuarioService;
-    @Mock private SessaoAutenticacaoService sessaoService;
-
     private ObjectMapperUtil objectMapperUtil;
     private MockMvc pessoas;
     private MockMvc planos;
@@ -87,21 +83,21 @@ class TesteDominiosRestControllerHttp {
     void setUp() {
         MockitoAnnotations.openMocks(this);
         objectMapperUtil = new ObjectMapperUtil();
-        pessoas = criarMockMvc(new PessoaRestController(pessoaService, objectMapperUtil, sessaoService, viaCepService));
-        planos = criarMockMvc(new PlanoRestController(planoService, objectMapperUtil, sessaoService));
-        exercicios = criarMockMvc(new ExercicioRestController(exercicioService, objectMapperUtil, sessaoService));
+        pessoas = criarMockMvc(new PessoaRestController(pessoaService, objectMapperUtil, viaCepService));
+        planos = criarMockMvc(new PlanoRestController(planoService, objectMapperUtil));
+        exercicios = criarMockMvc(new ExercicioRestController(exercicioService, objectMapperUtil));
         planosAlunos = criarMockMvc(new PlanoAlunoRestController(
-                planoAlunoService, pessoaService, planoService, objectMapperUtil, sessaoService));
+                planoAlunoService, pessoaService, planoService, objectMapperUtil));
         pagamentos = criarMockMvc(new PagamentoRestController(
                 pagamentoService, pagamentoComMatriculaService, pessoaService, planoService,
-                objectMapperUtil, sessaoService));
+                objectMapperUtil));
         fichas = MockMvcBuilders.standaloneSetup(new FichaTreinoRestController(
-                fichaTreinoService, pessoaService, exercicioService, objectMapperUtil, sessaoService))
+                fichaTreinoService, pessoaService, exercicioService, objectMapperUtil))
                 .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
         controleAcesso = MockMvcBuilders.standaloneSetup(new ControleAcessoRestController(
-                controleAcessoService, sessaoService)).build();
+                controleAcessoService)).build();
     }
 
     private MockMvc criarMockMvc(Object controlador) {
@@ -159,13 +155,28 @@ class TesteDominiosRestControllerHttp {
         vinculo.setId(9L);
         vinculo.setAluno(pessoa(ID_PESSOA));
         vinculo.setPlano(plano());
+        vinculo.setValorContratado(new BigDecimal("79.90"));
         when(planoAlunoService.findAll(any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(vinculo), PageRequest.of(0, 1), 1));
 
         planosAlunos.perform(get("/api/planos-alunos?page=0&size=1").header("Authorization", TOKEN_ADMIN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].aluno.id").value(ID_PESSOA))
-                .andExpect(jsonPath("$.content[0].plano.nome").value("Mensal"));
+                .andExpect(jsonPath("$.content[0].plano.nome").value("Mensal"))
+                .andExpect(jsonPath("$.content[0].valorContratado").value(79.90));
+    }
+
+    @Test
+    void respostaDeMatriculaLegadaUsaValorAtualDoPlanoComoFallback() throws Exception {
+        PlanoAluno vinculo = new PlanoAluno();
+        vinculo.setId(9L);
+        vinculo.setAluno(pessoa(ID_PESSOA));
+        vinculo.setPlano(plano());
+        when(planoAlunoService.findAll()).thenReturn(List.of(vinculo));
+
+        planosAlunos.perform(get("/api/planos-alunos").header("Authorization", TOKEN_ADMIN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].valorContratado").value(99.90));
     }
 
     @Test
@@ -233,7 +244,6 @@ class TesteDominiosRestControllerHttp {
 
     @Test
     void listaPlanosDoProprioAluno() throws Exception {
-        prepararAlunoAutenticado();
         PlanoAluno planoAluno = new PlanoAluno();
         planoAluno.setId(9L);
         planoAluno.setAluno(pessoa(ID_PESSOA));
@@ -248,7 +258,6 @@ class TesteDominiosRestControllerHttp {
 
     @Test
     void listaPagamentosDoProprioAluno() throws Exception {
-        prepararAlunoAutenticado();
         Pagamento pagamento = new Pagamento();
         pagamento.setId(10L);
         pagamento.setPlanoAluno(matricula(ID_PESSOA));
@@ -263,7 +272,6 @@ class TesteDominiosRestControllerHttp {
 
     @Test
     void consultaFichaDoProprioAlunoComExercicioAninhado() throws Exception {
-        prepararAlunoAutenticado();
         FichaTreino ficha = new FichaTreino();
         ficha.setId(11L);
         ficha.setDescricao("Treino A");
@@ -283,7 +291,6 @@ class TesteDominiosRestControllerHttp {
 
     @Test
     void consultaControleDeAcessoDoProprioAluno() throws Exception {
-        prepararAlunoAutenticado();
         when(controleAcessoService.validarAcesso(ID_PESSOA)).thenReturn("ACESSO LIBERADO");
 
         controleAcesso.perform(get("/api/controle-acesso/aluno/22").header("Authorization", TOKEN_ALUNO))
@@ -376,15 +383,6 @@ class TesteDominiosRestControllerHttp {
         verify(pessoaService, never()).findById(ID_PESSOA);
     }
 
-    private void prepararAlunoAutenticado() {
-        when(sessaoService.ehAdministrador(TOKEN_ALUNO)).thenReturn(false);
-        when(sessaoService.obterUsuarioId(TOKEN_ALUNO)).thenReturn(ID_USUARIO);
-        Usuario usuario = new Usuario();
-        usuario.setId(ID_USUARIO);
-        usuario.setPessoa(pessoa(ID_PESSOA));
-        when(usuarioService.findById(ID_USUARIO)).thenReturn(usuario);
-    }
-
     private Aluno pessoa(Long id) {
         Aluno pessoa = new Aluno();
         pessoa.setId(id);
@@ -410,6 +408,7 @@ class TesteDominiosRestControllerHttp {
         plano.setId(3L);
         plano.setNome("Mensal");
         plano.setDuracaoDias(30);
+        plano.setValor(new BigDecimal("99.90"));
         plano.setAtivo(true);
         return plano;
     }

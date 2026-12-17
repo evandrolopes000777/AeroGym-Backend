@@ -4,9 +4,9 @@ import br.com.ifba.academia.infrastructure.entity.PersistenceEntity;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Email;
@@ -33,9 +33,9 @@ public class Usuario extends PersistenceEntity {
     @Column(name = "senha", nullable = false)
     private String senha;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "perfil", nullable = false, length = 20)
-    private PerfilUsuario perfil;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "perfil_id", nullable = false)
+    private Perfil perfil;
 
     @Column(name = "ativo", nullable = false)
     private Boolean ativo = true;

@@ -1,10 +1,10 @@
 package br.com.ifba.academia.usuario.controller;
 
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
-import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.academia.infrastructure.pagination.PaginacaoUtil;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
+import br.com.ifba.academia.pessoa.dto.PessoaResumoResponseDto;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.usuario.dto.UsuarioGetResponseDto;
 import br.com.ifba.academia.usuario.dto.CadastroAlunoRequestDto;
@@ -17,6 +17,7 @@ import br.com.ifba.academia.usuario.dto.ValidarCodigoRecuperacaoSenhaRequestDto;
 import br.com.ifba.academia.usuario.dto.RedefinirSenhaRequestDto;
 import br.com.ifba.academia.usuario.dto.TokenRecuperacaoSenhaResponseDto;
 import br.com.ifba.academia.usuario.entity.Usuario;
+import br.com.ifba.academia.usuario.entity.Perfil;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.usuario.service.CadastroAlunoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
@@ -36,7 +37,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,8 +47,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class UsuarioRestController {
     private final UsuarioIService usuarioService;
     private final PessoaIService pessoaService;
-    private final SessaoAutenticacaoService sessaoAutenticacaoService;
     private final ObjectMapperUtil objectMapperUtil;
+    private final SessaoAutenticacaoService sessaoAutenticacaoService;
     private final CadastroAlunoService cadastroAlunoService;
     private final RecuperacaoSenhaIService recuperacaoSenhaService;
 
@@ -58,65 +58,58 @@ public class UsuarioRestController {
             CadastroAlunoService cadastroAlunoService, RecuperacaoSenhaIService recuperacaoSenhaService) {
         this.usuarioService = usuarioService;
         this.pessoaService = pessoaService;
-        this.sessaoAutenticacaoService = sessaoAutenticacaoService;
         this.objectMapperUtil = objectMapperUtil;
+        this.sessaoAutenticacaoService = sessaoAutenticacaoService;
         this.cadastroAlunoService = cadastroAlunoService;
         this.recuperacaoSenhaService = recuperacaoSenhaService;
     }
 
     @GetMapping
-    public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros) {
         if (PaginacaoUtil.foiSolicitada(parametros)) {
             Page<Usuario> usuarios = usuarioService.findAll(pageable);
-            return usuarios.map(usuario -> objectMapperUtil.map(usuario, UsuarioGetResponseDto.class));
+            return usuarios.map(this::mapearUsuario);
         }
-        return objectMapperUtil.mapAll(usuarioService.findAll(), UsuarioGetResponseDto.class);
+        return usuarioService.findAll().stream().map(this::mapearUsuario).toList();
     }
 
     @GetMapping("/{id}")
-    public UsuarioGetResponseDto findById(@PathVariable Long id,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
-        return objectMapperUtil.map(usuarioService.findById(id), UsuarioGetResponseDto.class);
+    public UsuarioGetResponseDto findById(@PathVariable Long id) {
+        return mapearUsuario(usuarioService.findById(id));
     }
 
     @PostMapping
-    public ResponseEntity<UsuarioGetResponseDto> save(@Valid @RequestBody UsuarioPostRequestDto requisicao,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public ResponseEntity<UsuarioGetResponseDto> save(@Valid @RequestBody UsuarioPostRequestDto requisicao) {
         if (requisicao == null) {
             throw new BusinessException("O corpo da requisição é obrigatório.");
         }
-        Usuario usuario = objectMapperUtil.map(requisicao, Usuario.class);
+        Usuario usuario = new Usuario();
+        usuario.setEmail(requisicao.getEmail());
+        usuario.setSenha(requisicao.getSenha());
+        usuario.setPerfil(new Perfil(requisicao.getPerfil()));
         associarPessoa(requisicao.getPessoaId(), usuario);
         Usuario salvo = usuarioService.save(usuario);
         return ResponseEntity.created(URI.create("/api/usuarios/" + salvo.getId()))
-                .body(objectMapperUtil.map(salvo, UsuarioGetResponseDto.class));
+                .body(mapearUsuario(salvo));
     }
 
     @PostMapping("/alunos")
     public ResponseEntity<UsuarioGetResponseDto> cadastrarAluno(
-            @Valid @RequestBody CadastroAlunoRequestDto requisicao,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+            @Valid @RequestBody CadastroAlunoRequestDto requisicao) {
         Usuario salvo = cadastroAlunoService.cadastrar(requisicao);
         return ResponseEntity.created(URI.create("/api/usuarios/" + salvo.getId()))
-                .body(objectMapperUtil.map(salvo, UsuarioGetResponseDto.class));
+                .body(mapearUsuario(salvo));
     }
 
     @PutMapping("/{id}")
-    public UsuarioGetResponseDto update(@PathVariable Long id, @Valid @RequestBody UsuarioPutRequestDto requisicao,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public UsuarioGetResponseDto update(@PathVariable Long id, @Valid @RequestBody UsuarioPutRequestDto requisicao) {
         if (requisicao == null) {
             throw new BusinessException("O corpo da requisição é obrigatório.");
         }
         Usuario usuario = new Usuario();
         usuario.setId(id);
         usuario.setEmail(requisicao.getEmail());
-        usuario.setPerfil(requisicao.getPerfil());
+        usuario.setPerfil(new Perfil(requisicao.getPerfil()));
         if (requisicao.getSenha() != null && !requisicao.getSenha().isBlank()) {
             usuario.setSenha(requisicao.getSenha());
         }
@@ -124,32 +117,24 @@ public class UsuarioRestController {
             associarPessoa(requisicao.getPessoaId(), usuario);
         }
         Usuario atualizado = usuarioService.update(usuario);
-        return objectMapperUtil.map(atualizado, UsuarioGetResponseDto.class);
+        return mapearUsuario(atualizado);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
-        if (id.equals(sessaoAutenticacaoService.obterUsuarioId(autorizacao))) {
-            throw new ConflictException("Não é possível desativar a própria conta administrativa.");
-        }
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
         usuarioService.delete(id);
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/{id}/aluno")
-    public ResponseEntity<Void> desativarAluno(@PathVariable Long id,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public ResponseEntity<Void> desativarAluno(@PathVariable Long id) {
         usuarioService.desativarAluno(id);
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/sessao")
-    public ResponseEntity<Void> encerrarSessao(
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.revogar(autorizacao);
+    public ResponseEntity<Void> encerrarSessao() {
+        sessaoAutenticacaoService.revogarSessaoAtual();
         return ResponseEntity.noContent().build();
     }
 
@@ -160,7 +145,7 @@ public class UsuarioRestController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe e-mail e senha.");
         }
         Usuario usuario = usuarioService.autenticar(requisicao.getEmail(), requisicao.getSenha());
-        UsuarioGetResponseDto resposta = objectMapperUtil.map(usuario, UsuarioGetResponseDto.class);
+        UsuarioGetResponseDto resposta = mapearUsuario(usuario);
         return ResponseEntity.ok(new UsuarioAutenticacaoResponseDto(resposta, sessaoAutenticacaoService.criar(usuario)));
     }
 
@@ -182,6 +167,16 @@ public class UsuarioRestController {
     public ResponseEntity<Void> redefinirSenha(@Valid @RequestBody RedefinirSenhaRequestDto requisicao) {
         recuperacaoSenhaService.redefinirSenha(requisicao.getTokenRedefinicao(), requisicao.getSenha());
         return ResponseEntity.noContent().build();
+    }
+
+    private UsuarioGetResponseDto mapearUsuario(Usuario usuario) {
+        UsuarioGetResponseDto resposta = new UsuarioGetResponseDto();
+        resposta.setId(usuario.getId());
+        resposta.setEmail(usuario.getEmail());
+        resposta.setPerfil(usuario.getPerfil() == null ? null : usuario.getPerfil().getNome());
+        resposta.setAtivo(Boolean.TRUE.equals(usuario.getAtivo()));
+        resposta.setPessoa(objectMapperUtil.map(usuario.getPessoa(), PessoaResumoResponseDto.class));
+        return resposta;
     }
 
     private void associarPessoa(Long pessoaId, Usuario usuario) {

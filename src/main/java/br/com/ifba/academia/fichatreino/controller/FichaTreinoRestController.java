@@ -16,7 +16,6 @@ import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
-import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.ArrayList;
@@ -32,7 +31,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -44,23 +42,19 @@ public class FichaTreinoRestController {
     private final PessoaIService pessoaService;
     private final ExercicioIService exercicioService;
     private final ObjectMapperUtil objectMapperUtil;
-    private final SessaoAutenticacaoService sessaoAutenticacaoService;
 
     public FichaTreinoRestController(FichaTreinoIService fichaTreinoService, PessoaIService pessoaService,
             ExercicioIService exercicioService,
-            ObjectMapperUtil objectMapperUtil, SessaoAutenticacaoService sessaoAutenticacaoService) {
+            ObjectMapperUtil objectMapperUtil) {
         this.fichaTreinoService = fichaTreinoService;
         this.pessoaService = pessoaService;
         this.exercicioService = exercicioService;
         this.objectMapperUtil = objectMapperUtil;
-        this.sessaoAutenticacaoService = sessaoAutenticacaoService;
     }
 
     @GetMapping
     @Transactional(readOnly = true)
-    public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros) {
         if (PaginacaoUtil.foiSolicitada(parametros)) {
             Page<FichaTreino> fichas = fichaTreinoService.findAll(pageable);
             return fichas.map(ficha -> objectMapperUtil.map(ficha, FichaTreinoGetResponseDto.class));
@@ -70,34 +64,25 @@ public class FichaTreinoRestController {
 
     @GetMapping("/aluno/{alunoId}")
     @Transactional(readOnly = true)
-    public List<FichaTreinoGetResponseDto> findByAlunoId(@PathVariable Long alunoId,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAcessoAoAluno(autorizacao, alunoId);
+    public List<FichaTreinoGetResponseDto> findByAlunoId(@PathVariable Long alunoId) {
         return objectMapperUtil.mapAll(fichaTreinoService.findByAlunoId(alunoId), FichaTreinoGetResponseDto.class);
     }
 
     @GetMapping("/aluno/{alunoId}/atual")
     @Transactional(readOnly = true)
-    public FichaTreinoGetResponseDto buscarFichaAtual(@PathVariable Long alunoId,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAcessoAoAluno(autorizacao, alunoId);
+    public FichaTreinoGetResponseDto buscarFichaAtual(@PathVariable Long alunoId) {
         return objectMapperUtil.map(fichaTreinoService.buscarFichaAtual(alunoId), FichaTreinoGetResponseDto.class);
     }
 
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
-    public FichaTreinoGetResponseDto findById(@PathVariable Long id,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirSessaoValida(autorizacao);
+    public FichaTreinoGetResponseDto findById(@PathVariable Long id) {
         FichaTreino ficha = fichaTreinoService.findById(id);
-        sessaoAutenticacaoService.exigirAcessoAoAluno(autorizacao, ficha.getAluno().getId());
         return objectMapperUtil.map(ficha, FichaTreinoGetResponseDto.class);
     }
 
     @PostMapping
-    public ResponseEntity<FichaTreinoGetResponseDto> save(@Valid @RequestBody FichaTreinoPostRequestDto requisicao,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public ResponseEntity<FichaTreinoGetResponseDto> save(@Valid @RequestBody FichaTreinoPostRequestDto requisicao) {
         exigirRequisicao(requisicao);
         FichaTreino ficha = objectMapperUtil.map(requisicao, FichaTreino.class);
         Pessoa pessoa = pessoaService.findById(requisicao.getAlunoId());
@@ -113,9 +98,7 @@ public class FichaTreinoRestController {
 
     @PutMapping("/{id}")
     public FichaTreinoGetResponseDto update(@PathVariable Long id,
-            @Valid @RequestBody FichaTreinoPutRequestDto requisicao,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+            @Valid @RequestBody FichaTreinoPutRequestDto requisicao) {
         exigirRequisicao(requisicao);
         FichaTreino ficha = objectMapperUtil.map(requisicao, FichaTreino.class);
         ficha.setId(id);
@@ -124,9 +107,7 @@ public class FichaTreinoRestController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
         fichaTreinoService.delete(id);
         return ResponseEntity.noContent().build();
     }

@@ -3,6 +3,7 @@ package br.com.ifba.academia.controleacesso.service;
 import br.com.ifba.academia.pagamento.entity.Pagamento;
 import br.com.ifba.academia.pagamento.repository.PagamentoRepository;
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
+import br.com.ifba.academia.infrastructure.security.UsuarioAutorizacaoService;
 import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.repository.PessoaRepository;
@@ -27,11 +28,15 @@ public class ControleAcessoService implements ControleAcessoIService {
     @Autowired
     private PessoaRepository pessoaRepository;
 
+    @Autowired
+    private UsuarioAutorizacaoService usuarioAutorizacaoService;
+
     @Override
     public String validarAcesso(Long alunoId) {
         if (alunoId == null) {
             throw new BusinessException("O ID do aluno é obrigatório para verificar a liberação da catraca.");
         }
+        usuarioAutorizacaoService.exigirAcessoAoAluno(alunoId);
 
         Pessoa pessoa = pessoaRepository.findById(alunoId).orElse(null);
         if (!(pessoa instanceof Aluno aluno) || !Boolean.TRUE.equals(aluno.getAtivo())) {

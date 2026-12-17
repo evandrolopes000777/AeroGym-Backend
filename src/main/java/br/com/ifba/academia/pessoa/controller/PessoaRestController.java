@@ -6,12 +6,9 @@ import br.com.ifba.academia.pessoa.dto.EnderecoCepResponseDto;
 import br.com.ifba.academia.pessoa.dto.PessoaGetResponseDto;
 import br.com.ifba.academia.pessoa.dto.PessoaPostRequestDto;
 import br.com.ifba.academia.pessoa.dto.PessoaPutRequestDto;
-import br.com.ifba.academia.pessoa.entity.Administrador;
 import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
-import br.com.ifba.academia.infrastructure.exception.ConflictException;
-import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.pessoa.service.ViaCepService;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -26,7 +23,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,22 +32,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class PessoaRestController {
     private final PessoaIService pessoaService;
     private final ObjectMapperUtil objectMapperUtil;
-    private final SessaoAutenticacaoService sessaoAutenticacaoService;
     private final ViaCepService viaCepService;
 
     public PessoaRestController(PessoaIService pessoaService, ObjectMapperUtil objectMapperUtil,
-            SessaoAutenticacaoService sessaoAutenticacaoService, ViaCepService viaCepService) {
+            ViaCepService viaCepService) {
         this.pessoaService = pessoaService;
         this.objectMapperUtil = objectMapperUtil;
-        this.sessaoAutenticacaoService = sessaoAutenticacaoService;
         this.viaCepService = viaCepService;
     }
 
     @GetMapping
     public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros,
-            @RequestParam(required = false) String nome,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+            @RequestParam(required = false) String nome) {
         if (PaginacaoUtil.foiSolicitada(parametros)) {
             Page<Pessoa> pessoas = nome == null || nome.isBlank()
                     ? pessoaService.findAll(pageable) : pessoaService.findByNome(nome, pageable);
@@ -63,26 +55,24 @@ public class PessoaRestController {
     }
 
     @GetMapping("/cep/{cep}")
-    public EnderecoCepResponseDto buscarEnderecoPorCep(@PathVariable String cep,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public EnderecoCepResponseDto buscarEnderecoPorCep(@PathVariable String cep) {
         return viaCepService.buscarPorCep(cep);
     }
 
     @GetMapping("/{id}")
-    public PessoaGetResponseDto findById(@PathVariable Long id,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public PessoaGetResponseDto findById(@PathVariable Long id) {
         return objectMapperUtil.map(pessoaService.findById(id), PessoaGetResponseDto.class);
     }
 
     @PostMapping
-    public ResponseEntity<PessoaGetResponseDto> save(@Valid @RequestBody PessoaPostRequestDto requisicao,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
-        Class<? extends Pessoa> tipo = requisicao.getTipoPessoa() == br.com.ifba.academia.pessoa.entity.TipoPessoa.ADMINISTRADOR
-                ? Administrador.class : Aluno.class;
-        Pessoa pessoa = objectMapperUtil.map(requisicao, tipo);
+    public ResponseEntity<PessoaGetResponseDto> save(@Valid @RequestBody PessoaPostRequestDto requisicao) {
+        Pessoa pessoa = requisicao.getTipoPessoa() == br.com.ifba.academia.pessoa.entity.TipoPessoa.ADMINISTRADOR
+                ? new Pessoa() : new Aluno();
+        pessoa.setNome(requisicao.getNome());
+        pessoa.setCpf(requisicao.getCpf());
+        pessoa.setTelefone(requisicao.getTelefone());
+        pessoa.setDataNascimento(requisicao.getDataNascimento());
+        pessoa.setTipoPessoa(requisicao.getTipoPessoa());
         Pessoa salva = pessoaService.save(pessoa);
         URI localizacao = URI.create("/api/pessoas/" + salva.getId());
         return ResponseEntity.created(localizacao)
@@ -90,9 +80,7 @@ public class PessoaRestController {
     }
 
     @PutMapping("/{id}")
-    public PessoaGetResponseDto update(@PathVariable Long id, @Valid @RequestBody PessoaPutRequestDto requisicao,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public PessoaGetResponseDto update(@PathVariable Long id, @Valid @RequestBody PessoaPutRequestDto requisicao) {
         Pessoa pessoa = pessoaService.findById(id);
         pessoa.setNome(requisicao.getNome());
         pessoa.setCpf(requisicao.getCpf());
@@ -102,12 +90,7 @@ public class PessoaRestController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
-        if (id.equals(sessaoAutenticacaoService.obterPessoaId(autorizacao))) {
-            throw new ConflictException("Não é possível desativar a própria pessoa administradora.");
-        }
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
         pessoaService.delete(id);
         return ResponseEntity.noContent().build();
     }

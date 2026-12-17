@@ -6,10 +6,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import br.com.ifba.academia.pessoa.entity.Administrador;
+import br.com.ifba.academia.pessoa.entity.Pessoa;
+import br.com.ifba.academia.pessoa.entity.TipoPessoa;
 import br.com.ifba.academia.pessoa.repository.PessoaRepository;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
-import br.com.ifba.academia.usuario.entity.PerfilUsuario;
+import br.com.ifba.academia.usuario.entity.Perfil;
+import br.com.ifba.academia.usuario.repository.PerfilRepository;
 import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.repository.UsuarioRepository;
 import jakarta.validation.Validator;
@@ -27,6 +29,7 @@ class TesteUsuarioService {
     @Mock private UsuarioRepository usuarioRepository;
     @Mock private PessoaRepository pessoaRepository;
     @Mock private PessoaIService pessoaService;
+    @Mock private PerfilRepository perfilRepository;
     @Mock private SessaoAutenticacaoService sessaoAutenticacaoService;
     @Mock private PasswordEncoder codificadorSenha;
     @Mock private Validator validator;
@@ -37,25 +40,28 @@ class TesteUsuarioService {
         Long usuarioId = 4L;
         String email = "admin@example.com";
         String hashExistente = "$2a$10$hash-bcrypt-existente";
-        Administrador administrador = new Administrador();
+        Pessoa administrador = new Pessoa();
         administrador.setId(7L);
+        administrador.setTipoPessoa(TipoPessoa.ADMINISTRADOR);
 
         Usuario existente = new Usuario();
         existente.setId(usuarioId);
         existente.setEmail(email);
         existente.setSenha(hashExistente);
-        existente.setPerfil(PerfilUsuario.ADMIN);
+        existente.setPerfil(new Perfil(Perfil.ADMIN));
         existente.setPessoa(administrador);
 
         when(usuarioRepository.findById(usuarioId)).thenReturn(Optional.of(existente));
         when(validator.validateValue(Usuario.class, "email", email)).thenReturn(Set.of());
         when(usuarioRepository.existsByEmailAndIdNot(email, usuarioId)).thenReturn(false);
+        Perfil perfilAdmin = new Perfil(Perfil.ADMIN);
+        when(perfilRepository.findByNome(Perfil.ADMIN)).thenReturn(Optional.of(perfilAdmin));
         when(usuarioRepository.save(existente)).thenReturn(existente);
 
         Usuario dadosAtualizados = new Usuario();
         dadosAtualizados.setId(usuarioId);
         dadosAtualizados.setEmail(email);
-        dadosAtualizados.setPerfil(PerfilUsuario.ADMIN);
+        dadosAtualizados.setPerfil(new Perfil(Perfil.ADMIN));
 
         Usuario atualizado = usuarioService.update(dadosAtualizados);
 

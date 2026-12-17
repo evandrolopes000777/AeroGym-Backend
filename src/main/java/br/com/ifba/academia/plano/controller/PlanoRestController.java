@@ -7,7 +7,6 @@ import br.com.ifba.academia.plano.dto.PlanoPostRequestDto;
 import br.com.ifba.academia.plano.dto.PlanoPutRequestDto;
 import br.com.ifba.academia.plano.entity.Plano;
 import br.com.ifba.academia.plano.service.PlanoIService;
-import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
@@ -21,7 +20,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,20 +29,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class PlanoRestController {
     private final PlanoIService planoService;
     private final ObjectMapperUtil objectMapperUtil;
-    private final SessaoAutenticacaoService sessaoAutenticacaoService;
-
-    public PlanoRestController(PlanoIService planoService, ObjectMapperUtil objectMapperUtil,
-            SessaoAutenticacaoService sessaoAutenticacaoService) {
+    public PlanoRestController(PlanoIService planoService, ObjectMapperUtil objectMapperUtil) {
         this.planoService = planoService;
         this.objectMapperUtil = objectMapperUtil;
-        this.sessaoAutenticacaoService = sessaoAutenticacaoService;
     }
 
     @GetMapping
     public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros,
-            @RequestParam(required = false) String nome,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirSessaoValida(autorizacao);
+            @RequestParam(required = false) String nome) {
         if (PaginacaoUtil.foiSolicitada(parametros)) {
             Page<Plano> planos = nome == null || nome.isBlank()
                     ? planoService.findAll(pageable) : planoService.findByNome(nome, pageable);
@@ -56,34 +48,26 @@ public class PlanoRestController {
     }
 
     @GetMapping("/{id}")
-    public PlanoGetResponseDto findById(@PathVariable Long id,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirSessaoValida(autorizacao);
+    public PlanoGetResponseDto findById(@PathVariable Long id) {
         return objectMapperUtil.map(planoService.findById(id), PlanoGetResponseDto.class);
     }
 
     @PostMapping
-    public ResponseEntity<PlanoGetResponseDto> save(@Valid @RequestBody PlanoPostRequestDto requisicao,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public ResponseEntity<PlanoGetResponseDto> save(@Valid @RequestBody PlanoPostRequestDto requisicao) {
         Plano salvo = planoService.save(objectMapperUtil.map(requisicao, Plano.class));
         return ResponseEntity.created(URI.create("/api/planos/" + salvo.getId()))
                 .body(objectMapperUtil.map(salvo, PlanoGetResponseDto.class));
     }
 
     @PutMapping("/{id}")
-    public PlanoGetResponseDto update(@PathVariable Long id, @Valid @RequestBody PlanoPutRequestDto requisicao,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public PlanoGetResponseDto update(@PathVariable Long id, @Valid @RequestBody PlanoPutRequestDto requisicao) {
         Plano plano = objectMapperUtil.map(requisicao, Plano.class);
         plano.setId(id);
         return objectMapperUtil.map(planoService.update(plano), PlanoGetResponseDto.class);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
         planoService.delete(id);
         return ResponseEntity.noContent().build();
     }

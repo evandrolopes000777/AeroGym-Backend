@@ -23,9 +23,6 @@ import br.com.ifba.academia.plano.dto.PlanoPostRequestDto;
 import br.com.ifba.academia.plano.entity.Plano;
 import br.com.ifba.academia.planoaluno.dto.PlanoAlunoGetResponseDto;
 import br.com.ifba.academia.planoaluno.entity.PlanoAluno;
-import br.com.ifba.academia.usuario.dto.UsuarioGetResponseDto;
-import br.com.ifba.academia.usuario.entity.Usuario;
-import br.com.ifba.academia.usuario.entity.PerfilUsuario;
 import br.com.ifba.academia.pagamento.entity.FormaPagamento;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -43,14 +40,6 @@ class TesteObjectMapperUtil {
         pessoa.setCpf("12345678901");
         pessoa.setDataNascimento(LocalDate.of(2000, 1, 1));
         pessoa.setAtivo(true);
-
-        Usuario usuario = new Usuario();
-        usuario.setId(2L);
-        usuario.setEmail("ana@example.com");
-        usuario.setSenha("hash-privado");
-        usuario.setPerfil(PerfilUsuario.ALUNO);
-        usuario.setAtivo(true);
-        usuario.setPessoa(pessoa);
 
         Plano plano = new Plano();
         plano.setId(3L);
@@ -98,9 +87,6 @@ class TesteObjectMapperUtil {
         PessoaGetResponseDto pessoaDto = objectMapperUtil.map(pessoa, PessoaGetResponseDto.class);
         assertEquals("Ana", pessoaDto.getNome());
         assertEquals(TipoPessoa.ALUNO, pessoaDto.getTipoPessoa());
-        UsuarioGetResponseDto usuarioDto = objectMapperUtil.map(usuario, UsuarioGetResponseDto.class);
-        assertEquals("ana@example.com", usuarioDto.getEmail());
-        assertEquals("Ana", usuarioDto.getPessoa().getNome());
         assertEquals("Mensal", objectMapperUtil.map(plano, PlanoGetResponseDto.class).getNome());
         assertEquals("Agachamento", objectMapperUtil.map(exercicio, ExercicioGetResponseDto.class).getNome());
 

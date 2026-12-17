@@ -18,7 +18,7 @@ import br.com.ifba.academia.usuario.dto.UsuarioAutenticacaoRequestDto;
 import br.com.ifba.academia.usuario.dto.UsuarioPostRequestDto;
 import br.com.ifba.academia.usuario.dto.UsuarioPutRequestDto;
 import br.com.ifba.academia.usuario.entity.Usuario;
-import br.com.ifba.academia.usuario.entity.PerfilUsuario;
+import br.com.ifba.academia.usuario.entity.Perfil;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.usuario.service.CadastroAlunoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
@@ -54,27 +54,15 @@ class TesteUsuarioRestController {
         when(usuarioService.findAll()).thenReturn(List.of(usuario(1L, "ana@example.com", "ALUNO")));
         @SuppressWarnings("unchecked")
         List<br.com.ifba.academia.usuario.dto.UsuarioGetResponseDto> resposta = (List<br.com.ifba.academia.usuario.dto.UsuarioGetResponseDto>) controlador
-                .findAll(PageRequest.of(0, 20), Map.of(), "Bearer token");
+                .findAll(PageRequest.of(0, 20), Map.of());
         assertEquals(1, resposta.size());
         assertEquals("ana@example.com", resposta.get(0).email());
-        verify(sessaoAutenticacaoService).exigirAdministrador("Bearer token");
-    }
-
-    @Test
-    void bloqueiaListagemQuandoSessaoNaoEAdministrador() {
-        doThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED))
-                .when(sessaoAutenticacaoService).exigirAdministrador("Bearer invalido");
-
-        ResponseStatusException erro = assertThrows(ResponseStatusException.class,
-                () -> controlador.findAll(PageRequest.of(0, 20), Map.of(), "Bearer invalido"));
-
-        assertEquals(HttpStatus.UNAUTHORIZED, erro.getStatusCode());
     }
 
     @Test
     void buscaUsuarioPorId() {
         when(usuarioService.findById(1L)).thenReturn(usuario(1L, "admin@example.com", "ADMIN"));
-        assertEquals(1L, controlador.findById(1L, "Bearer token").id());
+        assertEquals(1L, controlador.findById(1L).id());
     }
 
     @Test
@@ -88,9 +76,9 @@ class TesteUsuarioRestController {
         UsuarioPostRequestDto requisicao = new UsuarioPostRequestDto();
         requisicao.setEmail("aluno@example.com");
         requisicao.setSenha("senha");
-        requisicao.setPerfil(PerfilUsuario.ALUNO);
+        requisicao.setPerfil(Perfil.ALUNO);
         requisicao.setPessoaId(8L);
-        var resposta = controlador.save(requisicao, "Bearer token");
+        var resposta = controlador.save(requisicao);
         assertEquals(HttpStatus.CREATED, resposta.getStatusCode());
         assertNotNull(resposta.getBody());
         assertEquals(12L, resposta.getBody().id());
@@ -105,8 +93,8 @@ class TesteUsuarioRestController {
                     UsuarioPostRequestDto requisicao = new UsuarioPostRequestDto();
                     requisicao.setEmail("aluno@example.com");
                     requisicao.setSenha("senha");
-                    requisicao.setPerfil(PerfilUsuario.ALUNO);
-                    controlador.save(requisicao, "Bearer token");
+                    requisicao.setPerfil(Perfil.ALUNO);
+                    controlador.save(requisicao);
                 });
 
         assertEquals(HttpStatus.BAD_REQUEST, erro.getStatusCode());
@@ -115,31 +103,30 @@ class TesteUsuarioRestController {
     @Test
     void atualizaUsuario() {
         Usuario atual = usuario(12L, "antigo", "ALUNO");
-        when(usuarioService.findById(12L)).thenReturn(atual);
         when(pessoaService.findById(8L)).thenReturn(pessoa());
         when(usuarioService.update(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
         UsuarioPutRequestDto requisicao = new UsuarioPutRequestDto();
         requisicao.setEmail("novo@example.com");
-        requisicao.setPerfil(PerfilUsuario.ALUNO);
+        requisicao.setPerfil(Perfil.ALUNO);
         requisicao.setPessoaId(8L);
-        var resposta = controlador.update(12L, requisicao, "Bearer token");
+        var resposta = controlador.update(12L, requisicao);
         assertEquals("novo@example.com", resposta.email());
-        verify(usuarioService).update(atual);
+        verify(usuarioService).update(any(Usuario.class));
     }
 
     @Test
     void desativaUsuarioEDevolve204() {
         doNothing().when(usuarioService).delete(5L);
-        var resposta = controlador.delete(5L, "Bearer token");
+        var resposta = controlador.delete(5L);
         assertEquals(HttpStatus.NO_CONTENT, resposta.getStatusCode());
         verify(usuarioService).delete(5L);
     }
 
     @Test
     void encerraSessaoEDevolve204() {
-        var resposta = controlador.encerrarSessao("Bearer token");
+        var resposta = controlador.encerrarSessao();
         assertEquals(HttpStatus.NO_CONTENT, resposta.getStatusCode());
-        verify(sessaoAutenticacaoService).revogar("Bearer token");
+        verify(sessaoAutenticacaoService).revogarSessaoAtual();
     }
 
     @Test
@@ -153,7 +140,7 @@ class TesteUsuarioRestController {
         var resposta = controlador.autenticar(requisicao);
         assertEquals(HttpStatus.OK, resposta.getStatusCode());
         assertNotNull(resposta.getBody());
-        assertEquals(PerfilUsuario.ADMIN, resposta.getBody().usuario().perfil());
+        assertEquals(Perfil.ADMIN, resposta.getBody().usuario().perfil());
         assertEquals("token", resposta.getBody().token());
     }
 
@@ -190,7 +177,7 @@ class TesteUsuarioRestController {
         valor.setId(id);
         valor.setEmail(email);
         valor.setSenha("senha-interna");
-        valor.setPerfil(PerfilUsuario.valueOf(perfil));
+        valor.setPerfil(new Perfil(perfil));
         valor.setAtivo(true);
         valor.setPessoa(pessoa());
         return valor;

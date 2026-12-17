@@ -14,7 +14,6 @@ import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
 import br.com.ifba.academia.plano.entity.Plano;
 import br.com.ifba.academia.plano.service.PlanoIService;
-import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
@@ -28,7 +27,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,25 +39,20 @@ public class PagamentoRestController {
     private final PessoaIService pessoaService;
     private final PlanoIService planoService;
     private final ObjectMapperUtil objectMapperUtil;
-    private final SessaoAutenticacaoService sessaoAutenticacaoService;
 
     public PagamentoRestController(PagamentoIService pagamentoService,
             PagamentoComMatriculaService pagamentoComMatriculaService, PessoaIService pessoaService,
-            PlanoIService planoService, ObjectMapperUtil objectMapperUtil,
-            SessaoAutenticacaoService sessaoAutenticacaoService) {
+            PlanoIService planoService, ObjectMapperUtil objectMapperUtil) {
         this.pagamentoService = pagamentoService;
         this.pagamentoComMatriculaService = pagamentoComMatriculaService;
         this.pessoaService = pessoaService;
         this.planoService = planoService;
         this.objectMapperUtil = objectMapperUtil;
-        this.sessaoAutenticacaoService = sessaoAutenticacaoService;
     }
 
     @GetMapping
     public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros,
-            @RequestParam(defaultValue = "false") boolean incluirInativos,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+            @RequestParam(defaultValue = "false") boolean incluirInativos) {
         if (PaginacaoUtil.foiSolicitada(parametros)) {
             Page<Pagamento> pagamentos = incluirInativos
                     ? pagamentoService.findAllIncluindoInativos(pageable) : pagamentoService.findAll(pageable);
@@ -72,9 +65,7 @@ public class PagamentoRestController {
 
     @GetMapping("/aluno/{alunoId}")
     public List<PagamentoGetResponseDto> findByAlunoId(@PathVariable Long alunoId,
-            @RequestParam(defaultValue = "false") boolean incluirInativos,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAcessoAoAluno(autorizacao, alunoId);
+            @RequestParam(defaultValue = "false") boolean incluirInativos) {
         List<Pagamento> pagamentos = incluirInativos
                 ? pagamentoService.findByAlunoIdIncluindoInativos(alunoId)
                 : pagamentoService.findByAlunoId(alunoId);
@@ -82,18 +73,13 @@ public class PagamentoRestController {
     }
 
     @GetMapping("/{id}")
-    public PagamentoGetResponseDto findById(@PathVariable Long id,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirSessaoValida(autorizacao);
+    public PagamentoGetResponseDto findById(@PathVariable Long id) {
         Pagamento pagamento = pagamentoService.findById(id);
-        sessaoAutenticacaoService.exigirAcessoAoAluno(autorizacao, pagamento.getAluno().getId());
         return objectMapperUtil.map(pagamento, PagamentoGetResponseDto.class);
     }
 
     @PostMapping
-    public ResponseEntity<PagamentoGetResponseDto> save(@Valid @RequestBody PagamentoPostRequestDto requisicao,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public ResponseEntity<PagamentoGetResponseDto> save(@Valid @RequestBody PagamentoPostRequestDto requisicao) {
         exigirRequisicao(requisicao);
         if (requisicao.getPlanoAlunoId() == null) {
             throw new BusinessException("A matrícula é obrigatória para registrar um pagamento.");
@@ -106,9 +92,7 @@ public class PagamentoRestController {
 
     @PostMapping("/com-plano")
     public ResponseEntity<PagamentoGetResponseDto> saveComPlano(
-            @Valid @RequestBody PagamentoPostRequestDto requisicao,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+            @Valid @RequestBody PagamentoPostRequestDto requisicao) {
         exigirRequisicao(requisicao);
         if (requisicao.getAlunoId() == null || requisicao.getPlanoId() == null) {
             throw new BusinessException("O aluno e o plano são obrigatórios para registrar este pagamento.");
@@ -126,9 +110,7 @@ public class PagamentoRestController {
 
     @PutMapping("/{id}")
     public PagamentoGetResponseDto update(@PathVariable Long id,
-            @Valid @RequestBody PagamentoPutRequestDto requisicao,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+            @Valid @RequestBody PagamentoPutRequestDto requisicao) {
         exigirRequisicao(requisicao);
         Pagamento pagamento = objectMapperUtil.map(requisicao, Pagamento.class);
         pagamento.setId(id);
@@ -136,9 +118,7 @@ public class PagamentoRestController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
         pagamentoService.delete(id);
         return ResponseEntity.noContent().build();
     }

@@ -11,6 +11,7 @@ import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.academia.infrastructure.security.UsuarioAutorizacaoService;
 import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
@@ -33,10 +34,14 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ProgramacaoSemanalService implements ProgramacaoSemanalIService {
+    @Autowired
+    private UsuarioAutorizacaoService usuarioAutorizacaoService;
+
     private final ProgramacaoSemanalRepository programacaoRepository;
     private final PessoaIService pessoaService;
     private final FichaTreinoIService fichaTreinoService;
@@ -56,6 +61,7 @@ public class ProgramacaoSemanalService implements ProgramacaoSemanalIService {
     @Override
     @Transactional(readOnly = true)
     public ProgramacaoSemanalGetResponseDto buscarPorAluno(Long alunoId) {
+        usuarioAutorizacaoService.exigirAcessoAoAluno(alunoId);
         Pessoa pessoa = pessoaService.findById(alunoId);
         if (!(pessoa instanceof Aluno)) {
             throw new BusinessException("A programação semanal só pode ser consultada para um aluno.");

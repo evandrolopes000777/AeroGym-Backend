@@ -3,6 +3,7 @@ package br.com.ifba.academia.pagamento.service;
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
+import br.com.ifba.academia.infrastructure.security.UsuarioAutorizacaoService;
 import br.com.ifba.academia.pagamento.entity.Pagamento;
 import br.com.ifba.academia.pagamento.repository.PagamentoRepository;
 import java.math.BigDecimal;
@@ -18,6 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class PagamentoService implements PagamentoIService {
     @Autowired
     private PagamentoRepository pagamentoRepository;
+
+    @Autowired
+    private UsuarioAutorizacaoService usuarioAutorizacaoService;
 
     @Override
     @Transactional
@@ -83,8 +87,10 @@ public class PagamentoService implements PagamentoIService {
     @Override
     public Pagamento findById(Long id) {
         if (id == null) throw new BusinessException("Informe um ID válido para buscar o pagamento.");
-        return pagamentoRepository.findById(id)
+        Pagamento pagamento = pagamentoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Pagamento não localizado."));
+        usuarioAutorizacaoService.exigirAcessoAoAluno(pagamento.getPlanoAluno().getAluno().getId());
+        return pagamento;
     }
 
     @Override
@@ -110,12 +116,14 @@ public class PagamentoService implements PagamentoIService {
     @Override
     public List<Pagamento> findByAlunoId(Long alunoId) {
         validarAlunoId(alunoId);
+        usuarioAutorizacaoService.exigirAcessoAoAluno(alunoId);
         return pagamentoRepository.findByPlanoAluno_Aluno_IdAndAtivoTrue(alunoId);
     }
 
     @Override
     public List<Pagamento> findByAlunoIdIncluindoInativos(Long alunoId) {
         validarAlunoId(alunoId);
+        usuarioAutorizacaoService.exigirAcessoAoAluno(alunoId);
         return pagamentoRepository.findByPlanoAluno_Aluno_Id(alunoId);
     }
 

@@ -3,6 +3,7 @@ package br.com.ifba.academia.planoaluno.service;
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
+import br.com.ifba.academia.infrastructure.security.UsuarioAutorizacaoService;
 import br.com.ifba.academia.pagamento.repository.PagamentoRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import br.com.ifba.academia.pessoa.repository.PessoaRepository;
@@ -27,6 +28,9 @@ public class PlanoAlunoService implements PlanoAlunoIService {
 
     @Autowired
     private PagamentoRepository pagamentoRepository;
+
+    @Autowired
+    private UsuarioAutorizacaoService usuarioAutorizacaoService;
 
     @Override
     @Transactional
@@ -152,8 +156,10 @@ public class PlanoAlunoService implements PlanoAlunoIService {
     @Override
     public PlanoAluno findById(Long id) {
         if (id == null) throw new BusinessException("O ID é obrigatório.");
-        return planoAlunoRepository.findById(id)
+        PlanoAluno matricula = planoAlunoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Matrícula não encontrada."));
+        usuarioAutorizacaoService.exigirAcessoAoAluno(matricula.getAluno().getId());
+        return matricula;
     }
 
     @Override
@@ -189,6 +195,7 @@ public class PlanoAlunoService implements PlanoAlunoIService {
     @Transactional
     public List<PlanoAluno> findByAlunoId(Long alunoId) {
         if (alunoId == null) throw new BusinessException("O ID do aluno é obrigatório para listar suas matrículas.");
+        usuarioAutorizacaoService.exigirAcessoAoAluno(alunoId);
         LocalDate hoje = LocalDate.now();
         List<PlanoAluno> matriculas = planoAlunoRepository.findAllByAlunoId(alunoId);
         encerrarMatriculasVencidas(matriculas, hoje);

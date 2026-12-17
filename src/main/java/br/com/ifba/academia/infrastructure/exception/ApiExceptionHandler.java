@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -44,6 +45,12 @@ public class ApiExceptionHandler {
     public ResponseEntity<ErrorResponse> tratarNaoAutorizado(
             UnauthorizedException exception, HttpServletRequest request) {
         return construirResposta(HttpStatus.UNAUTHORIZED, exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> tratarAcessoNegado(
+            AccessDeniedException exception, HttpServletRequest request) {
+        return construirResposta(HttpStatus.FORBIDDEN, "Acesso não autorizado.", request);
     }
 
     @ExceptionHandler(ResponseStatusException.class)

@@ -1,9 +1,13 @@
 package br.com.ifba.academia.usuario.service;
 
-import br.com.ifba.academia.usuario.entity.SessaoAutenticacao;
-import br.com.ifba.academia.usuario.entity.PerfilUsuario;
-import br.com.ifba.academia.usuario.entity.Usuario;
+import br.com.ifba.academia.infrastructure.exception.UnauthorizedException;
+import br.com.ifba.academia.infrastructure.security.UsuarioAutenticado;
+import br.com.ifba.academia.infrastructure.security.UsuarioAutorizacaoService;
 import br.com.ifba.academia.pessoa.entity.Aluno;
+import br.com.ifba.academia.pessoa.entity.TipoPessoa;
+import br.com.ifba.academia.usuario.entity.Perfil;
+import br.com.ifba.academia.usuario.entity.SessaoAutenticacao;
+import br.com.ifba.academia.usuario.entity.Usuario;
 import br.com.ifba.academia.usuario.repository.SessaoAutenticacaoRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -14,20 +18,21 @@ import java.util.HexFormat;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class SessaoAutenticacaoService {
     private final SessaoAutenticacaoRepository sessoes;
+    private final UsuarioAutorizacaoService usuarioAutorizacaoService;
     private final Duration duracaoSessao;
 
     @Autowired
     public SessaoAutenticacaoService(SessaoAutenticacaoRepository sessoes,
+            UsuarioAutorizacaoService usuarioAutorizacaoService,
             @Value("${aerogym.session.ttl:PT12H}") Duration duracaoSessao) {
         this.sessoes = sessoes;
+        this.usuarioAutorizacaoService = usuarioAutorizacaoService;
         if (duracaoSessao.isZero() || duracaoSessao.isNegative()) {
             throw new IllegalArgumentException("O prazo de validade da sessão deve ser positivo.");
         }
@@ -35,7 +40,7 @@ public class SessaoAutenticacaoService {
     }
 
     public SessaoAutenticacaoService(SessaoAutenticacaoRepository sessoes) {
-        this(sessoes, Duration.ofHours(12));
+        this(sessoes, new UsuarioAutorizacaoService(), Duration.ofHours(12));
     }
 
     @Transactional
@@ -45,84 +50,50 @@ public class SessaoAutenticacaoService {
         return token;
     }
 
-    @Transactional(noRollbackFor = ResponseStatusException.class)
-    public void exigirAdministrador(String authorization) {
-        Sessao sessao = obterSessao(authorization);
-        if (sessao.perfil() != PerfilUsuario.ADMIN) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso restrito a administradores.");
+    @Transactional(noRollbackFor = UnauthorizedException.class)
+    public UsuarioAutenticado autenticar(String token) {
+        if (token == null || token.isBlank()) {
+            throw sessaoInvalida();
         }
-    }
-
-    @Transactional(noRollbackFor = ResponseStatusException.class)
-    public void exigirSessaoValida(String authorization) {
-        obterSessao(authorization);
-    }
-
-    @Transactional(noRollbackFor = ResponseStatusException.class)
-    public Long obterUsuarioId(String authorization) {
-        return obterSessao(authorization).usuarioId();
-    }
-
-    @Transactional(noRollbackFor = ResponseStatusException.class)
-    public Long obterPessoaId(String authorization) {
-        return obterSessao(authorization).pessoaId();
-    }
-
-    @Transactional(noRollbackFor = ResponseStatusException.class)
-    public boolean ehAdministrador(String authorization) {
-        return obterSessao(authorization).perfil() == PerfilUsuario.ADMIN;
-    }
-
-    @Transactional(noRollbackFor = ResponseStatusException.class)
-    public void exigirAcessoAoAluno(String authorization, Long alunoId) {
-        Sessao sessao = obterSessao(authorization);
-        if (sessao.perfil() == PerfilUsuario.ADMIN) {
-            return;
-        }
-        if (sessao.perfil() != PerfilUsuario.ALUNO || !java.util.Objects.equals(sessao.pessoaId(), alunoId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso restrito aos próprios dados.");
-        }
-    }
-
-    @Transactional
-    public void revogar(String authorization) {
-        sessoes.deleteByTokenHash(hashToken(extrairToken(authorization)));
-    }
-
-    @Transactional
-    public void revogarTodasDoUsuario(Long usuarioId) {
-        if (usuarioId != null) sessoes.deleteByUsuarioId(usuarioId);
-    }
-
-    private Sessao obterSessao(String authorization) {
-        String token = extrairToken(authorization);
-        SessaoAutenticacao sessao = sessoes.findByTokenHash(hashToken(token))
-                .orElseThrow(() -> sessaoInvalida());
+        String tokenHash = hashToken(token);
+        SessaoAutenticacao sessao = sessoes.findByTokenHash(tokenHash)
+                .orElseThrow(this::sessaoInvalida);
         if (sessao.getExpiraEm() == null || !sessao.getExpiraEm().isAfter(Instant.now())) {
             sessoes.delete(sessao);
             throw sessaoInvalida();
         }
+
         Usuario usuario = sessao.getUsuario();
         if (usuario == null || !Boolean.TRUE.equals(usuario.getAtivo())
-                || usuario.getPessoa() == null || !Boolean.TRUE.equals(usuario.getPessoa().getAtivo())) {
+                || usuario.getPessoa() == null || !Boolean.TRUE.equals(usuario.getPessoa().getAtivo())
+                || usuario.getPerfil() == null || usuario.getPerfil().getNome() == null) {
             sessoes.delete(sessao);
             throw sessaoInvalida();
         }
-        if (usuario.getPerfil() == PerfilUsuario.ALUNO && !(usuario.getPessoa() instanceof Aluno)
-                || usuario.getPerfil() == PerfilUsuario.ADMIN
-                        && !(usuario.getPessoa() instanceof br.com.ifba.academia.pessoa.entity.Administrador)) {
+
+        String perfil = usuario.getPerfil().getNome();
+        boolean perfilCondizente = Perfil.ALUNO.equals(perfil)
+                ? usuario.getPessoa() instanceof Aluno
+                : Perfil.ADMIN.equals(perfil)
+                        && usuario.getPessoa().getTipoPessoa() == TipoPessoa.ADMINISTRADOR;
+        if (!perfilCondizente) {
+            sessoes.delete(sessao);
             throw sessaoInvalida();
         }
-        return new Sessao(usuario.getId(), usuario.getPerfil(), usuario.getPessoa().getId());
+        return new UsuarioAutenticado(usuario.getId(), usuario.getPessoa().getId(), perfil, tokenHash);
     }
 
-    private String extrairToken(String authorization) {
-        if (authorization == null || !authorization.startsWith("Bearer ")) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Autenticação necessária.");
+    @Transactional
+    public void revogarSessaoAtual() {
+        UsuarioAutenticado usuario = usuarioAutorizacaoService.usuarioAtual();
+        sessoes.deleteByTokenHash(usuario.tokenHash());
+    }
+
+    @Transactional
+    public void revogarTodasDoUsuario(Long usuarioId) {
+        if (usuarioId != null) {
+            sessoes.deleteByUsuarioId(usuarioId);
         }
-        String token = authorization.substring(7).trim();
-        if (token.isEmpty()) throw sessaoInvalida();
-        return token;
     }
 
     private String hashToken(String token) {
@@ -134,9 +105,7 @@ public class SessaoAutenticacaoService {
         }
     }
 
-    private ResponseStatusException sessaoInvalida() {
-        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão inválida. Autentique-se novamente.");
+    private UnauthorizedException sessaoInvalida() {
+        return new UnauthorizedException("Sessão inválida. Autentique-se novamente.");
     }
-
-    private record Sessao(Long usuarioId, PerfilUsuario perfil, Long pessoaId) { }
 }

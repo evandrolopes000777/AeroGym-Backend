@@ -1,6 +1,5 @@
 package br.com.ifba.academia.usuario.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -9,6 +8,8 @@ import static org.mockito.Mockito.when;
 
 import br.com.ifba.academia.usuario.entity.SessaoAutenticacao;
 import br.com.ifba.academia.usuario.entity.Usuario;
+import br.com.ifba.academia.infrastructure.exception.UnauthorizedException;
+import br.com.ifba.academia.infrastructure.security.UsuarioAutorizacaoService;
 import br.com.ifba.academia.usuario.repository.SessaoAutenticacaoRepository;
 import java.time.Duration;
 import java.time.Instant;
@@ -19,7 +20,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
 class TesteSessaoAutenticacaoService {
@@ -28,7 +28,8 @@ class TesteSessaoAutenticacaoService {
 
     @BeforeEach
     void setUp() {
-        sessaoService = new SessaoAutenticacaoService(sessoes, Duration.ofHours(1));
+        sessaoService = new SessaoAutenticacaoService(
+                sessoes, new UsuarioAutorizacaoService(), Duration.ofHours(1));
     }
 
     @Test
@@ -37,16 +38,14 @@ class TesteSessaoAutenticacaoService {
         sessaoExpirada.setExpiraEm(Instant.now().minusSeconds(1));
         when(sessoes.findByTokenHash(anyString())).thenReturn(Optional.of(sessaoExpirada));
 
-        ResponseStatusException erro = assertThrows(ResponseStatusException.class,
-                () -> sessaoService.exigirSessaoValida("Bearer token-expirado"));
-
-        assertEquals(401, erro.getStatusCode().value());
+        assertThrows(UnauthorizedException.class, () -> sessaoService.autenticar("token-expirado"));
         verify(sessoes).delete(sessaoExpirada);
     }
 
     @Test
     void criaSessaoComValidadeConfigurada() {
-        SessaoAutenticacaoService servicoComValidade = new SessaoAutenticacaoService(sessoes, Duration.ofHours(2));
+        SessaoAutenticacaoService servicoComValidade = new SessaoAutenticacaoService(
+                sessoes, new UsuarioAutorizacaoService(), Duration.ofHours(2));
         Usuario usuario = new Usuario();
         Instant antes = Instant.now().plus(Duration.ofHours(2));
 

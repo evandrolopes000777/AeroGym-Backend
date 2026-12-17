@@ -3,11 +3,13 @@ package br.com.ifba.academia.pessoa.service;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.repository.PessoaRepository;
 import br.com.ifba.academia.pessoa.entity.Aluno;
+import br.com.ifba.academia.pessoa.entity.TipoPessoa;
 import br.com.ifba.academia.planoaluno.repository.PlanoAlunoRepository;
 import br.com.ifba.academia.fichatreino.repository.FichaTreinoRepository;
 import br.com.ifba.academia.programacaosemanal.repository.ProgramacaoSemanalRepository;
 import br.com.ifba.academia.usuario.repository.UsuarioRepository;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
+import br.com.ifba.academia.infrastructure.security.UsuarioAutorizacaoService;
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
@@ -29,6 +31,9 @@ public class PessoaService implements PessoaIService {
 
     @Autowired
     private SessaoAutenticacaoService sessaoAutenticacaoService;
+
+    @Autowired
+    private UsuarioAutorizacaoService usuarioAutorizacaoService;
 
     @Autowired
     private PlanoAlunoRepository planoAlunoRepository;
@@ -82,8 +87,9 @@ public class PessoaService implements PessoaIService {
         if (pessoa.getId() != null) {
             throw new BusinessException("Para cadastrar uma nova pessoa na academia o ID deve ser nulo");
         }
-        if (!(pessoa instanceof Aluno)
-                && !(pessoa instanceof br.com.ifba.academia.pessoa.entity.Administrador)) {
+        if (pessoa instanceof Aluno) {
+            pessoa.setTipoPessoa(TipoPessoa.ALUNO);
+        } else if (pessoa.getTipoPessoa() != TipoPessoa.ADMINISTRADOR) {
             throw new BusinessException("A pessoa deve ser classificada como aluno ou administrador.");
         }
         normalizarCampos(pessoa);
@@ -149,6 +155,7 @@ public class PessoaService implements PessoaIService {
     @Transactional
     public void delete(Long id) {
         if (id != null) {
+            usuarioAutorizacaoService.exigirOutraPessoa(id);
             Pessoa pessoaDb = pessoaRepository.findById(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Nenhuma pessoa encontrada"));
 

@@ -16,8 +16,12 @@ import jakarta.persistence.LockModeType;
 @Repository
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     
-    @EntityGraph(attributePaths = {"pessoa"})
+    @EntityGraph(attributePaths = {"pessoa", "perfil"})
     Optional<Usuario> findByEmail(String email);
+
+    @Override
+    @EntityGraph(attributePaths = {"pessoa", "perfil"})
+    Optional<Usuario> findById(Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select usuario from Usuario usuario where usuario.email = :email")
@@ -27,13 +31,16 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     @Query("select usuario from Usuario usuario where usuario.id = :id")
     Optional<Usuario> findByIdForUpdate(@Param("id") Long id);
 
+    @EntityGraph(attributePaths = {"pessoa", "perfil"})
     Optional<Usuario> findByPessoaId(Long pessoaId);
     
     boolean existsByEmail(String email);
 
     boolean existsByEmailAndIdNot(String email, Long id);
     
+    @EntityGraph(attributePaths = {"pessoa", "perfil"})
     List<Usuario> findByAtivoTrue();
 
+    @EntityGraph(attributePaths = {"pessoa", "perfil"})
     Page<Usuario> findByAtivoTrue(Pageable pageable);
 }

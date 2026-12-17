@@ -4,14 +4,15 @@ import br.com.ifba.academia.infrastructure.exception.BusinessException;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.academia.infrastructure.exception.UnauthorizedException;
-import br.com.ifba.academia.pessoa.entity.Administrador;
 import br.com.ifba.academia.pessoa.entity.Aluno;
 import br.com.ifba.academia.pessoa.entity.Pessoa;
 import br.com.ifba.academia.pessoa.repository.PessoaRepository;
 import br.com.ifba.academia.pessoa.service.PessoaIService;
-import br.com.ifba.academia.usuario.entity.PerfilUsuario;
+import br.com.ifba.academia.usuario.entity.Perfil;
 import br.com.ifba.academia.usuario.entity.Usuario;
+import br.com.ifba.academia.usuario.repository.PerfilRepository;
 import br.com.ifba.academia.usuario.repository.UsuarioRepository;
+import br.com.ifba.academia.infrastructure.security.UsuarioAutorizacaoService;
 import java.util.List;
 import java.util.Optional;
 import java.util.Locale;
@@ -31,6 +32,9 @@ public class UsuarioService implements UsuarioIService {
     private UsuarioRepository usuarioRepository;
 
     @Autowired
+    private PerfilRepository perfilRepository;
+
+    @Autowired
     private PessoaRepository pessoaRepository;
 
     @Autowired
@@ -38,6 +42,9 @@ public class UsuarioService implements UsuarioIService {
 
     @Autowired
     private SessaoAutenticacaoService sessaoAutenticacaoService;
+
+    @Autowired
+    private UsuarioAutorizacaoService usuarioAutorizacaoService;
 
     @Autowired
     private PasswordEncoder codificadorSenha;
@@ -54,13 +61,15 @@ public class UsuarioService implements UsuarioIService {
         validarEmail(email);
         validarSenha(usuario.getSenha());
         Pessoa pessoa = obterPessoaAtiva(usuario.getPessoa());
-        validarPerfilPessoa(usuario.getPerfil(), pessoa);
+        Perfil perfil = obterPerfil(usuario.getPerfil());
+        validarPerfilPessoa(perfil, pessoa);
         if (usuarioRepository.existsByEmail(email)) {
             throw new ConflictException("Já existe um usuário cadastrado com este e-mail.");
         }
 
         usuario.setEmail(email);
         usuario.setPessoa(pessoa);
+        usuario.setPerfil(perfil);
         usuario.setSenha(codificadorSenha.encode(usuario.getSenha()));
         usuario.setAtivo(true);
         return usuarioRepository.save(usuario);
@@ -83,10 +92,12 @@ public class UsuarioService implements UsuarioIService {
 
         Pessoa pessoa = dadosAtualizados.getPessoa() == null
                 ? usuario.getPessoa() : obterPessoaAtiva(dadosAtualizados.getPessoa());
-        validarPerfilPessoa(dadosAtualizados.getPerfil(), pessoa);
+        Perfil perfil = dadosAtualizados.getPerfil() == null
+                ? usuario.getPerfil() : obterPerfil(dadosAtualizados.getPerfil());
+        validarPerfilPessoa(perfil, pessoa);
 
         usuario.setEmail(email);
-        usuario.setPerfil(dadosAtualizados.getPerfil());
+        usuario.setPerfil(perfil);
         usuario.setPessoa(pessoa);
         String novaSenha = dadosAtualizados.getSenha();
         boolean senhaJaArmazenada = novaSenha != null && novaSenha.startsWith("$2")
@@ -123,13 +134,14 @@ public class UsuarioService implements UsuarioIService {
     @Transactional
     public void delete(Long id) {
         if (id == null) throw new BusinessException("O ID é obrigatório para desativar um usuário.");
+        usuarioAutorizacaoService.exigirOutroUsuario(id);
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado."));
         if (!Boolean.TRUE.equals(usuario.getAtivo())) {
             throw new ConflictException("Este usuário já está desativado.");
         }
         validarPerfilPessoa(usuario.getPerfil(), usuario.getPessoa());
-        if (usuario.getPerfil() == PerfilUsuario.ALUNO && usuario.getPessoa() != null) {
+        if (Perfil.ALUNO.equalsIgnoreCase(usuario.getPerfil().getNome()) && usuario.getPessoa() != null) {
             pessoaService.delete(usuario.getPessoa().getId());
         }
         usuario.setAtivo(false);
@@ -143,7 +155,8 @@ public class UsuarioService implements UsuarioIService {
         if (id == null) throw new BusinessException("O ID do aluno é obrigatório.");
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado."));
-        if (usuario.getPerfil() != PerfilUsuario.ALUNO || !(usuario.getPessoa() instanceof Aluno)) {
+        if (!Perfil.ALUNO.equalsIgnoreCase(usuario.getPerfil().getNome())
+                || !(usuario.getPessoa() instanceof Aluno)) {
             throw new BusinessException("A operação de desativação conjunta só aceita contas de aluno.");
         }
         delete(id);
@@ -203,10 +216,28 @@ public class UsuarioService implements UsuarioIService {
         return pessoa;
     }
 
-    private void validarPerfilPessoa(PerfilUsuario perfil, Pessoa pessoa) {
-        if (perfil == null) throw new BusinessException("O perfil do usuário é obrigatório.");
-        boolean condizente = perfil == PerfilUsuario.ALUNO && pessoa instanceof Aluno
-                || perfil == PerfilUsuario.ADMIN && pessoa instanceof Administrador;
+    private Perfil obterPerfil(Perfil perfilInformado) {
+        if (perfilInformado == null || perfilInformado.getNome() == null || perfilInformado.getNome().isBlank()) {
+            throw new BusinessException("O perfil do usuário é obrigatório.");
+        }
+        String nome = perfilInformado.getNome().trim().toUpperCase(Locale.ROOT);
+        if (!Perfil.ADMIN.equals(nome) && !Perfil.ALUNO.equals(nome)) {
+            throw new BusinessException("O perfil informado não é válido.");
+        }
+        return perfilRepository.findByNome(nome)
+                .orElseThrow(() -> new BusinessException("O perfil informado não está cadastrado no sistema."));
+    }
+
+    private void validarPerfilPessoa(Perfil perfil, Pessoa pessoa) {
+        if (perfil == null || perfil.getNome() == null) {
+            throw new BusinessException("O perfil do usuário é obrigatório.");
+        }
+        if (pessoa == null) {
+            throw new BusinessException("O usuário deve estar vinculado a uma pessoa.");
+        }
+        boolean condizente = Perfil.ALUNO.equalsIgnoreCase(perfil.getNome()) && pessoa instanceof Aluno
+                || Perfil.ADMIN.equalsIgnoreCase(perfil.getNome())
+                        && pessoa.getTipoPessoa() == br.com.ifba.academia.pessoa.entity.TipoPessoa.ADMINISTRADOR;
         if (!condizente) {
             throw new BusinessException("O perfil da conta deve corresponder ao tipo da pessoa vinculada.");
         }

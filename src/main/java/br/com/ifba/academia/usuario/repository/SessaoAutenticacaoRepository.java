@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 
 @Repository
 public interface SessaoAutenticacaoRepository extends JpaRepository<SessaoAutenticacao, Long> {
-    @EntityGraph(attributePaths = {"usuario", "usuario.pessoa"})
+    @EntityGraph(attributePaths = {"usuario", "usuario.pessoa", "usuario.perfil"})
     Optional<SessaoAutenticacao> findByTokenHash(String tokenHash);
 
     void deleteByTokenHash(String tokenHash);

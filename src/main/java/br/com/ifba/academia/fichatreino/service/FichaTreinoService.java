@@ -7,6 +7,7 @@ import br.com.ifba.academia.fichatreino.repository.FichaTreinoRepository;
 import br.com.ifba.academia.infrastructure.exception.ConflictException;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.academia.infrastructure.exception.BusinessException;
+import br.com.ifba.academia.infrastructure.security.UsuarioAutorizacaoService;
 import br.com.ifba.academia.programacaosemanal.repository.ProgramacaoSemanalRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,9 @@ public class FichaTreinoService implements FichaTreinoIService {
 
     @Autowired
     private ProgramacaoSemanalRepository programacaoSemanalRepository;
+
+    @Autowired
+    private UsuarioAutorizacaoService usuarioAutorizacaoService;
 
     @Override
     @Transactional
@@ -117,8 +121,10 @@ public class FichaTreinoService implements FichaTreinoIService {
         if (id == null) {
             throw new BusinessException("O ID é obrigatório.");
         }
-        return fichaTreinoRepository.findById(id)
+        FichaTreino ficha = fichaTreinoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Ficha de treino inexistente."));
+        usuarioAutorizacaoService.exigirAcessoAoAluno(ficha.getAluno().getId());
+        return ficha;
     }
 
     @Override
@@ -139,6 +145,7 @@ public class FichaTreinoService implements FichaTreinoIService {
         if (alunoId == null) {
             throw new BusinessException("Informe o ID do aluno para visualizar seus treinos.");
         }
+        usuarioAutorizacaoService.exigirAcessoAoAluno(alunoId);
         return fichaTreinoRepository.findByAlunoIdAndAtivoTrue(alunoId);
     }
 
@@ -148,6 +155,7 @@ public class FichaTreinoService implements FichaTreinoIService {
         if (alunoId == null) {
             throw new BusinessException("Informe o ID do aluno para buscar o treino mais recente.");
         }
+        usuarioAutorizacaoService.exigirAcessoAoAluno(alunoId);
         return fichaTreinoRepository.findTopByAlunoIdAndAtivoTrueOrderByDataCriacaoDesc(alunoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Este aluno não possui ficha de treino ativa."));
     }

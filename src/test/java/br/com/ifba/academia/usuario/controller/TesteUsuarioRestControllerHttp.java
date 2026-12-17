@@ -24,7 +24,7 @@ import br.com.ifba.academia.infrastructure.exception.ApiExceptionHandler;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.academia.infrastructure.exception.ResourceNotFoundException;
 import br.com.ifba.academia.usuario.entity.Usuario;
-import br.com.ifba.academia.usuario.entity.PerfilUsuario;
+import br.com.ifba.academia.usuario.entity.Perfil;
 import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import br.com.ifba.academia.usuario.service.CadastroAlunoService;
 import br.com.ifba.academia.usuario.service.UsuarioIService;
@@ -38,11 +38,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockitoAnnotations;
-import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
-import org.springframework.web.server.ResponseStatusException;
 
 class TesteUsuarioRestControllerHttp {
     @Mock private UsuarioIService usuarioService;
@@ -251,16 +249,6 @@ class TesteUsuarioRestControllerHttp {
     }
 
     @Test
-    void rotaProtegidaSemAdministradorRetorna401() throws Exception {
-        doThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Autenticação necessária."))
-                .when(sessaoAutenticacaoService).exigirAdministrador("Bearer invalido");
-
-        requisicoes.perform(get("/api/usuarios").header("Authorization", "Bearer invalido"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Autenticação necessária")));
-    }
-
-    @Test
     void getIdInexistenteRetorna404() throws Exception {
         when(usuarioService.findById(99L)).thenThrow(new ResourceNotFoundException("Usuario nao encontrado"));
 
@@ -274,7 +262,7 @@ class TesteUsuarioRestControllerHttp {
         valor.setId(id);
         valor.setEmail(email);
         valor.setSenha("senha-interna");
-        valor.setPerfil(PerfilUsuario.ALUNO);
+        valor.setPerfil(new Perfil(Perfil.ALUNO));
         valor.setAtivo(true);
         valor.setPessoa(pessoa());
         return valor;

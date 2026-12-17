@@ -7,7 +7,6 @@ import br.com.ifba.academia.exercicio.entity.Exercicio;
 import br.com.ifba.academia.exercicio.service.ExercicioIService;
 import br.com.ifba.academia.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.academia.infrastructure.pagination.PaginacaoUtil;
-import br.com.ifba.academia.usuario.service.SessaoAutenticacaoService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
@@ -21,7 +20,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,19 +29,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class ExercicioRestController {
     private final ExercicioIService exercicioService;
     private final ObjectMapperUtil objectMapperUtil;
-    private final SessaoAutenticacaoService sessaoAutenticacaoService;
-
-    public ExercicioRestController(ExercicioIService exercicioService, ObjectMapperUtil objectMapperUtil,
-            SessaoAutenticacaoService sessaoAutenticacaoService) {
+    public ExercicioRestController(ExercicioIService exercicioService, ObjectMapperUtil objectMapperUtil) {
         this.exercicioService = exercicioService;
         this.objectMapperUtil = objectMapperUtil;
-        this.sessaoAutenticacaoService = sessaoAutenticacaoService;
     }
 
     @GetMapping
-    public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirSessaoValida(autorizacao);
+    public Object findAll(Pageable pageable, @RequestParam Map<String, String> parametros) {
         if (PaginacaoUtil.foiSolicitada(parametros)) {
             Page<Exercicio> exercicios = exercicioService.findAll(pageable);
             return exercicios.map(exercicio -> objectMapperUtil.map(exercicio, ExercicioGetResponseDto.class));
@@ -52,16 +44,12 @@ public class ExercicioRestController {
     }
 
     @GetMapping("/{id}")
-    public ExercicioGetResponseDto findById(@PathVariable Long id,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirSessaoValida(autorizacao);
+    public ExercicioGetResponseDto findById(@PathVariable Long id) {
         return objectMapperUtil.map(exercicioService.findById(id), ExercicioGetResponseDto.class);
     }
 
     @PostMapping
-    public ResponseEntity<ExercicioGetResponseDto> save(@Valid @RequestBody ExercicioPostRequestDto requisicao,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public ResponseEntity<ExercicioGetResponseDto> save(@Valid @RequestBody ExercicioPostRequestDto requisicao) {
         Exercicio salvo = exercicioService.save(objectMapperUtil.map(requisicao, Exercicio.class));
         return ResponseEntity.created(URI.create("/api/exercicios/" + salvo.getId()))
                 .body(objectMapperUtil.map(salvo, ExercicioGetResponseDto.class));
@@ -69,18 +57,14 @@ public class ExercicioRestController {
 
     @PutMapping("/{id}")
     public ExercicioGetResponseDto update(@PathVariable Long id,
-            @Valid @RequestBody ExercicioPutRequestDto requisicao,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+            @Valid @RequestBody ExercicioPutRequestDto requisicao) {
         Exercicio exercicio = objectMapperUtil.map(requisicao, Exercicio.class);
         exercicio.setId(id);
         return objectMapperUtil.map(exercicioService.update(exercicio), ExercicioGetResponseDto.class);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id,
-            @RequestHeader(value = "Authorization", required = false) String autorizacao) {
-        sessaoAutenticacaoService.exigirAdministrador(autorizacao);
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
         exercicioService.delete(id);
         return ResponseEntity.noContent().build();
     }
